@@ -11,7 +11,7 @@ SURFACE, INK, MUTED, GRID = "#ffffff", "#191919", "#666666", "#e6e6e6"
 REGIME_COLOURS = ("#257de0", "#f47230", "#00b894", "#f2a600")
 
 
-def _plain(figure: go.Figure, title: str, height: int, suffix: str = "") -> go.Figure:
+def plain(figure: go.Figure, title: str, height: int, suffix: str = "") -> go.Figure:
     figure.update_layout(
         title={"text": title, "font": {"size": 15}, "x": 0},
         height=height,
@@ -27,7 +27,7 @@ def _plain(figure: go.Figure, title: str, height: int, suffix: str = "") -> go.F
     return figure
 
 
-def _line(days: pd.Index, values: pd.Series, name: str, colour: str, form: str) -> go.Scatter:
+def line(days: pd.Index, values: pd.Series, name: str, colour: str, form: str) -> go.Scatter:
     return go.Scatter(
         x=days,
         y=values,
@@ -42,8 +42,8 @@ def equity(paths: pd.DataFrame, split: str) -> go.Figure:
     """Value of 1 invested, after costs. On a log scale, equal steps are equal gains."""
     figure = go.Figure(
         [
-            _line(paths.index, paths["strategy"], "Strategy", REGIME_COLOURS[0], ".2f"),
-            _line(paths.index, paths["benchmark"], "XIC buy and hold", MUTED, ".2f"),
+            line(paths.index, paths["strategy"], "Strategy", REGIME_COLOURS[0], ".2f"),
+            line(paths.index, paths["benchmark"], "XIC buy and hold", MUTED, ".2f"),
         ]
     )
     # Doublings, because the default ticks of a log axis are hard to read.
@@ -63,7 +63,7 @@ def equity(paths: pd.DataFrame, split: str) -> go.Figure:
         xshift=4,
         font={"size": 11, "color": MUTED},
     )
-    return _plain(figure, "Value of 1 invested, after costs (log scale)", 380)
+    return plain(figure, "Value of 1 invested, after costs (log scale)", 380)
 
 
 def drawdown(paths: pd.DataFrame) -> go.Figure:
@@ -73,26 +73,26 @@ def drawdown(paths: pd.DataFrame) -> go.Figure:
 
     figure = go.Figure(
         [
-            _line(paths.index, fall(paths["strategy"]), "Strategy", REGIME_COLOURS[0], ".1f"),
-            _line(paths.index, fall(paths["benchmark"]), "XIC buy and hold", MUTED, ".1f"),
+            line(paths.index, fall(paths["strategy"]), "Strategy", REGIME_COLOURS[0], ".1f"),
+            line(paths.index, fall(paths["benchmark"]), "XIC buy and hold", MUTED, ".1f"),
         ]
     )
-    return _plain(figure, "Fall from the previous peak, after costs", 300, "%")
+    return plain(figure, "Fall from the previous peak, after costs", 300, "%")
 
 
 def exposure(paths: pd.DataFrame) -> go.Figure:
     held = 100 * paths[["gross_exposure", "net_exposure"]].dropna()
     figure = go.Figure(
         [
-            _line(held.index, held["net_exposure"], "Net", REGIME_COLOURS[2], ".0f"),
-            _line(held.index, held["gross_exposure"], "Gross", REGIME_COLOURS[1], ".0f"),
+            line(held.index, held["net_exposure"], "Net", REGIME_COLOURS[2], ".0f"),
+            line(held.index, held["gross_exposure"], "Gross", REGIME_COLOURS[1], ".0f"),
         ]
     )
     figure.data[1].line.dash = "dot"  # so that it stays visible where the two are equal
     # A fixed frame, or a constant exposure would be magnified until rounding looks like trading.
     low, high = min(0.0, float(held.min().min())), max(100.0, float(held.max().max()))
     figure.update_yaxes(range=[low - 5, high + 5])
-    return _plain(figure, "Exposure, as a share of the portfolio", 280, "%")
+    return plain(figure, "Exposure, as a share of the portfolio", 280, "%")
 
 
 def spells(months: pd.DataFrame) -> pd.DataFrame:

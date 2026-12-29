@@ -1,13 +1,20 @@
 name: Daily signal
 
-# The schedule stays off until Phase 7, when the scripts below exist. Enable it with:
-#   schedule:
-#     - cron: "30 21 * * 1-5"  # after the TSX close in both EST and EDT
+# Weekdays after the TSX close. 22:00 UTC is 17:00 in Toronto in winter and 18:00 in summer. The
+# second time, still the same evening in Toronto, is there for when the first run fails or is
+# skipped. It stops at once if today's signal is already committed.
 on:
+  schedule:
+    - cron: "0 22 * * 1-5"
+    - cron: "30 1 * * 2-6"
   workflow_dispatch:
 
 concurrency:
   group: daily-signal
+
+defaults:
+  run:
+    shell: bash  # with pipefail, so a failure is not hidden by the log
 
 jobs:
   signal:
@@ -15,24 +22,44 @@ jobs:
     permissions:
       contents: write
     env:
+      TZ: America/Toronto  # "today" means the trading day
       EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: true
+      - name: Look for today's signal
+        id: today
+        run: |
+          if [ -e "live/signals/$(date +%F).json" ]; then echo "done=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-python@v7
+        if: steps.today.outputs.done != 'true'
         with:
           python-version: "3.13"
           cache: pip
-      - run: pip install -r requirements.txt
-      - run: pip install --no-deps -e .
-      - run: python scripts/refresh_data.py
-      - run: python scripts/generate_signal.py
+      - name: Install
+        if: steps.today.outputs.done != 'true'
+        run: |
+          pip install -r requirements.txt
+          pip install --no-deps -e .
+      - name: Refresh the archived series
+        if: steps.today.outputs.done != 'true'
+        run: python scripts/refresh_data.py 2>&1 | tee -a daily.log
+      - name: Make the signal and extend the ledger
+        if: steps.today.outputs.done != 'true'
+        run: python scripts/generate_signal.py 2>&1 | tee -a daily.log
       # Reached only if every step above succeeded, so no partial state is committed.
-      - name: Commit the signal
+      - name: Commit
+        if: steps.today.outputs.done != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add live data/vintages
-          git diff --cached --quiet || git commit -m "Signal for $(date -u +%F)"
+          git diff --cached --quiet || git commit -m "Signal for $(date +%F)"
           git push
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.today.outputs.done != 'true'
+        with:
+          name: daily-log
+          path: daily.log
+          if-no-files-found: ignore

@@ -6,7 +6,7 @@ conditions, and does that relationship survive honest testing?
 > **Not investment advice.** This is a research project. It covers sector ETFs only and
 > recommends nothing.
 
-**Status: Phase 6 of 8 (Strategy Lab) is complete.** The data checks are in
+**Status: Phase 7 of 8 (live paper portfolio) is built. The live record has not started.** The data checks are in
 [data/verification.md](data/verification.md), the regime and event results in
 [data/regimes_and_events.md](data/regimes_and_events.md), the two reference portfolios in
 [data/reference_portfolios.md](data/reference_portfolios.md), and the first strategy test in
@@ -507,8 +507,47 @@ Ratio. So:
 The session count therefore understates how much has really been tried. A strategy found by trying
 many settings in the app has not passed anything until it is registered and rerun by a script.
 
-## How the live record will be proven
+## Live paper portfolio
 
-From Phase 7, a GitHub Actions job will commit and push each day's signal file on the day
-it is generated. The commit timestamp shows when the signal was made. Because a commit date
-can be set by hand, the matching GitHub Actions run record is the independent check.
+One fixed rule is followed on paper, as a research experiment and not a recommendation. The rule is in
+`config/live.yaml`. It must be in the trial registry first, and it cannot change once the record
+has started: a new rule needs a new record.
+
+Each weekday after the close, the [daily job](.github/workflows/daily.yml):
+
+1. Archives the series whose history is revised.
+2. Fetches prices and macro data, and works out the signal from what was known that day. It uses the
+   same code as the study and the backtest.
+3. Writes `live/signals/YYYY-MM-DD.json`: the regime, the target weights, and a SHA-256 hash of every
+   input. Values are not included, because some sources bar republishing them.
+4. Adds the finished days to `live/ledger.csv`, after costs.
+5. Commits and pushes. If any step fails, nothing is committed.
+
+A signal is traded at the next trading day's close, and the portfolio rebalances on the first trading day of each month,
+as in the backtest. So the first return belongs to the second trading day after the first signal.
+
+| Ledger column | Meaning |
+|---|---|
+| `date` | The trading day the returns belong to |
+| `target_weights` | The target last traded, which produced that day's returns |
+| `portfolio_return`, `benchmark_return` | The rule and XIC, after costs |
+| `portfolio_cumulative`, `benchmark_cumulative` | Value of 1 since the start |
+| `backtest_return` | The same rule rerun on that day's data, revisions included. The gap to `portfolio_return` gives the tracking error, leaving out the opening day |
+
+The page compares the record with the range that 95% of resampled backtests stayed inside.
+`scripts/prepare_live.py` saves that range once, before the first signal, and refuses to change it later.
+
+### How the live record is proven
+
+- **When a signal was made.** The job commits each file the same evening. A commit date can be set by hand,
+  so the independent check is GitHub's record of the run. Its number is in the file as `run_id`. GitHub
+  keeps those records for a limited time.
+- **No backfilling.** The script only accepts today's closing prices, and only after the close. It refuses to
+  overwrite a file, and it refuses to write to `live/` outside GitHub Actions. If a day is missed, its
+  file stays missing and the page says how many are.
+- **No rewriting.** Rows are only added to the ledger. If later data would give another value for an old
+  row, the job logs a warning and leaves the row alone. A test compares every committed version of
+  the ledger and the signals with the one before.
+
+What this cannot prove: that nobody ran the rule privately before the launch. The rule's own backtest is public
+in the registry for that reason.

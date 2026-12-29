@@ -4,6 +4,7 @@ from collections.abc import Mapping
 
 import numpy as np
 import pandas as pd
+from pandas.tseries.holiday import GoodFriday
 
 from canmacro.config import Component, RegimeConfig, SeriesSpec
 from canmacro.data import DataError, calendar
@@ -21,9 +22,14 @@ def extended_calendar(days: pd.DatetimeIndex, first: pd.Timestamp) -> pd.Datetim
 
 
 def complete_month_ends(days: pd.DatetimeIndex) -> pd.DatetimeIndex:
-    """Last trading day of each month, without a final month that is still running."""
+    """Last trading day of each month, without a final month that is still running.
+
+    TSX closes on Good Friday, which is sometimes the last weekday of a month, as in 2018 and 2024.
+    The month is then over a day early, and a live signal has to know that.
+    """
     ends = pd.DatetimeIndex(pd.Series(days, index=days).groupby(days.to_period("M")).max())
-    finished = days[-1] >= days[-1] + pd.offsets.BMonthEnd(0)
+    left = pd.bdate_range(days[-1], days[-1] + pd.offsets.MonthEnd(0))[1:]
+    finished = left.isin(GoodFriday.dates(days[-1], days[-1] + pd.offsets.MonthEnd(1))).all()
     return ends if finished else ends[:-1]
 
 

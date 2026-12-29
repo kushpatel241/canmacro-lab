@@ -12,7 +12,8 @@ st.markdown(
     "- **Sector response** shows what each sector did next, with 95% confidence intervals, on two "
     "sample windows side by side.\n"
     "- **Strategy lab** lets you build a sector strategy and test it honestly. It can say that a "
-    "strategy fails or is not validated, never that it works.\n\n"
-    "The live portfolio and news pages are not built yet."
+    "strategy fails or is not validated, never that it works.\n"
+    "- **Live portfolio** follows one fixed rule on paper, with every signal committed on its "
+    "day.\n\nThe news page is not built yet."
 )
 page.end()

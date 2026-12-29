@@ -343,6 +343,13 @@ class LabConfig(Strict):
     interactive_resamples: int = Field(ge=500)
 
 
+class LiveConfig(Strict):
+    strategy: dict[str, object] | None  # validated by canmacro.live.signals
+    panel: Literal["primary", "secondary"]
+    expected_days: int = Field(ge=20)
+    min_tracking_days: int = Field(ge=2)
+
+
 class ValidationConfig(Strict):
     min_train_months: int = Field(ge=60)
     test_months: int = Field(ge=1)
@@ -365,6 +372,7 @@ class Config(Strict):
     sectors: SectorConfig
     costs: CostConfig
     validation: ValidationConfig
+    live: LiveConfig
     providers: ProviderConfig
     announcements: Announcements
     actions: CorporateActions

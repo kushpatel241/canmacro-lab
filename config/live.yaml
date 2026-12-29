@@ -1,0 +1,9 @@
+# The live paper portfolio (section 11). Research experiment, not a recommendation.
+#
+# The rule must be one that scripts/register_strategies.py has registered and judged. It may not
+# change after the first signal: a new rule needs a new record. Nothing is written to live/ while
+# it is null.
+strategy: null
+panel: primary  # whose backtest supplies the expected range
+expected_days: 756  # how far ahead the range is drawn, about three years
+min_tracking_days: 20  # tracking error is not shown before this many days

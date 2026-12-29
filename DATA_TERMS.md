@@ -38,7 +38,7 @@ published here that was computed from its prices is therefore a judgment, and th
 | Daily total returns, full history | **No** | About 5,300 figures per fund. Multiplied together, they rebuild the whole adjusted price history apart from its starting level, so publishing them is the same as publishing the prices. A test on this project's own file recovered them to 14 decimal places. |
 | Monthly total returns | **Yes**, `data/monthly/` | About 250 figures per fund. They rebuild one level a month and nothing in between, so they cannot replace the source. Each is this project's own calculation, from one of its trade days to the next. Fund companies also publish returns for standard periods themselves. |
 | Monthly signals | **Yes**, same file | Whether a fund closed above its 10-month average, and each sector's momentum rank. No price can be recovered from them. |
-| XIC's daily return in the live record | **Yes**, `live/ledger.csv`, from launch onwards | One figure a day for one fund, only for days after the launch. No history is published. Without a benchmark the live record would mean nothing. |
+| XIC's daily return in the live record | **Yes**, `live/ledger.csv`, from launch onwards | One figure a day for one fund, only for days after the launch. No history is published. Without a benchmark the live record would mean nothing. The live portfolio's own return is there too, and on days when it holds a single fund that is the fund's return. |
 
 Three limits on this reasoning:
 
