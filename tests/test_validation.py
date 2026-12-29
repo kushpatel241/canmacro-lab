@@ -1,6 +1,7 @@
 """Each honest test against invented data whose right answer is known beforehand."""
 
 import io
+import json
 import subprocess
 from itertools import combinations, pairwise
 from pathlib import Path
@@ -37,7 +38,7 @@ def ledger(tmp_path: Path) -> Path:
 
 def _trial(lookback: int, sharpe: float = 0.5, family: str = "test") -> registry.Trial:
     settings: dict[str, object] = {"lookback": lookback, "panel": "primary"}
-    return registry.Trial(family, settings, 0.1, 0.2, sharpe, "2026-01-01")
+    return registry.Trial(family, settings, 0.1, 0.2, sharpe, "2026-01-01", sharpe / 2)
 
 
 # --- Trial registry ---
@@ -51,8 +52,9 @@ def test_registry_counts_each_configuration_once(ledger: Path) -> None:
     assert registry.record([_trial(10, family="other")], ledger) == 1
     found = registry.family("test", ledger)
     assert found.count == 3
-    assert found.sharpes("primary").tolist() == [0.5, 0.5, 0.5]
-    assert found.sharpes("secondary").empty
+    assert found.sharpes("primary", "cash").tolist() == [0.5, 0.5, 0.5]
+    assert found.sharpes("primary", "benchmark").tolist() == [0.25, 0.25, 0.25]
+    assert found.sharpes("secondary", "cash").empty
 
 
 def test_registry_refuses_any_loss_or_change(ledger: Path) -> None:
@@ -64,6 +66,17 @@ def test_registry_refuses_any_loss_or_change(ledger: Path) -> None:
     for broken in (rows.iloc[:2], rows.iloc[1:], rows.iloc[[0, 2]], rows.iloc[::-1], edited):
         with pytest.raises(DataError, match="append-only"):
             registry.check_extends(rows, broken)
+
+
+def test_the_app_can_never_write_to_the_registry(
+    ledger: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry.record([_trial(10)], ledger)
+    before = ledger.read_bytes()
+    monkeypatch.setattr("streamlit.runtime.exists", lambda: True)
+    with pytest.raises(DataError, match="may not write"):
+        registry.record([_trial(20)], ledger)
+    assert ledger.read_bytes() == before
 
 
 def test_a_missing_registry_is_never_replaced_by_an_empty_one(tmp_path: Path) -> None:
@@ -123,7 +136,9 @@ def test_more_registered_trials_lower_the_deflated_sharpe(ledger: Path) -> None:
     found = []
     for stop in (5, 50, 200):
         registry.record([_trial(i, float(sharpes[i])) for i in range(stop)], ledger)
-        found.append(deflated_sharpe.deflate(returns, registry.family("test", ledger), "primary"))
+        found.append(
+            deflated_sharpe.deflate(returns, registry.family("test", ledger), "primary", "cash")
+        )
     assert [f.trials for f in found] == [5, 50, 200]
     assert found[0].probability > found[1].probability > found[2].probability
     last = found[2]
@@ -131,6 +146,33 @@ def test_more_registered_trials_lower_the_deflated_sharpe(ledger: Path) -> None:
     assert last.threshold / YEAR == pytest.approx(deflated_sharpe.expected_maximum(by_hand**2, 200))
     assert last.sharpe == pytest.approx(returns.mean() / returns.std() * YEAR)
     assert last.kurtosis == pytest.approx(3, abs=0.3)
+
+
+def test_session_trials_only_raise_the_bar(ledger: Path) -> None:
+    returns = pd.Series(np.random.default_rng(1).normal(0.0004, 0.01, 2500))
+    sharpes = np.random.default_rng(2).normal(0.3, 0.3, 40)
+    registry.record([_trial(i, float(s)) for i, s in enumerate(sharpes)], ledger)
+    found = deflated_sharpe.deflate(returns, registry.family("test", ledger), "primary", "cash")
+    assert found.with_more_trials(0) is found
+    more = found.with_more_trials(60)
+    assert (found.trials, more.trials) == (40, 100)
+    level = deflated_sharpe.expected_maximum(sharpes.var(ddof=1), 100)
+    assert more.threshold == pytest.approx(level)
+    assert more.probability < found.probability
+
+
+def test_holding_the_market_passes_against_cash_but_not_against_the_benchmark(
+    ledger: Path,
+) -> None:
+    """The reason for the second version: a rule that is XIC plus noise has no edge over XIC."""
+    rng = np.random.default_rng(6)
+    market = rng.normal(0.0008, 0.01, 5000)
+    rule = pd.Series(market + rng.normal(0, 0.002, 5000))
+    registry.record([_trial(i, s) for i, s in enumerate(rng.normal(0.5, 0.1, 30))], ledger)
+    family = registry.family("test", ledger)
+    cash = deflated_sharpe.deflate(rule, family, "primary", "cash")
+    benchmark = deflated_sharpe.deflate(rule - market, family, "primary", "benchmark")
+    assert cash.probability > 0.95 > 0.9 > benchmark.probability
 
 
 # --- Probability of Backtest Overfitting ---
@@ -399,9 +441,9 @@ def test_every_configuration_is_registered_and_counted(
     found, path = assessed
     # 6 lookbacks, two panels, two execution modes. Running it twice added nothing.
     assert len(registry.read(path)) == len(found.strategy_variants) == 24
-    assert (found.strategy_tests["trials"] == 24).all()
+    assert (found.strategy_tests[["cash_trials", "benchmark_trials"]] == 24).all(axis=None)
     best = found.strategy_variants.groupby(["panel", "timing"])["sharpe"].max()
-    chosen = found.strategy_tests.set_index(["panel", "timing"])["best_sharpe"]
+    chosen = found.strategy_tests.set_index(["panel", "timing"])["cash_sharpe"]
     pd.testing.assert_series_equal(best.sort_index(), chosen.sort_index(), check_names=False)
 
 
@@ -426,8 +468,79 @@ def test_in_sample_and_out_of_sample_are_reported_apart(
         assert row["out_of_sample_net"] <= row["out_of_sample_gross"]
 
 
+def test_active_returns_are_measured_against_the_benchmark_on_the_same_days(
+    assessed: tuple[assessment.Assessment, Path],
+) -> None:
+    found, path = assessed
+    trials = registry.read(path)
+    settings = pd.DataFrame(json.loads(p) for p in trials["parameters"])
+    trials = pd.concat([trials, settings], axis=1)
+    for _, row in found.strategy_tests.iterrows():
+        mine = trials[(trials["panel"] == row["panel"]) & (trials["timing"] == row["timing"])]
+        best = mine[mine["lookback_days"] == row["best_lookback"]].iloc[0]
+        assert row["benchmark_sharpe"] == pytest.approx(best["full_sample_active_sharpe"], abs=1e-4)
+        assert row["benchmark_sharpe"] < row["cash_sharpe"]
+        # The saved row is enough to rebuild the result shown on the page.
+        rebuilt = assessment.deflated_from(row, "benchmark").with_more_trials(5)
+        assert rebuilt.trials == 29
+
+
+def test_period_table_agrees_with_the_headline_figures(
+    assessed: tuple[assessment.Assessment, Path],
+) -> None:
+    found, _ = assessed
+    table = found.strategy_periods
+    for _, row in found.strategy_tests.iterrows():
+        mine = table[(table["panel"] == row["panel"]) & (table["timing"] == row["timing"])]
+        chosen, fixed, _ = (line for _, line in mine.iterrows())
+        assert (chosen["series"], fixed["series"], fixed["members"]) == ("chosen", "fixed", 6)
+        assert chosen["in_sample"] == pytest.approx(row["in_sample_sharpe"], abs=2e-4)
+        assert chosen["out_of_sample"] == pytest.approx(row["out_of_sample_gross"], abs=2e-4)
+    late = found.strategy_periods[found.strategy_periods["panel"] == "secondary"]
+    # The secondary panel starts after 2009, so leaving out 2008-09 changes nothing.
+    assert (late["crisis_share"] == 0).all()
+    assert (late["in_sample"] == late["in_sample_calm"]).all()
+
+
+def _periods(crisis_share: float, chosen_after: float) -> pd.DataFrame:
+    shared: dict[str, object] = {
+        "panel": "primary",
+        "timing": "next_close",
+        "crisis_share": crisis_share,
+        "windows": 16,
+        "training_from": "2005-12-30",
+        "tested_from": "2011-01-05",
+        "tested_to": "2026-12-24",
+    }
+    figures = [
+        ("chosen", 1, 0.7, 0.75, chosen_after, 1),
+        ("fixed", 30, 0.4, 0.55, 0.6, 28),
+        ("benchmark", 1, 0.3, 0.5, 0.6, 1),
+    ]
+    names = ["series", "members", "in_sample", "in_sample_calm", "out_of_sample", "rose"]
+    return pd.DataFrame([shared | dict(zip(names, f, strict=True)) for f in figures])
+
+
+def test_period_note_separates_the_calendar_from_the_choice() -> None:
+    text = display.periods_note(_periods(20, 0.8), "primary")
+    assert "28 of 30 lookbacks" in text
+    assert "by +0.20 on average" in text
+    assert "changed by +0.10, which is -0.10 relative to the fixed rules" in text
+    assert "the lead was +0.30 in training and +0.20 in testing" in text
+    # 0.2 of a 0.3 gap, 0.15 of 0.2, and 0.05 of 0.1.
+    assert "closes 67% of the gap for XIC, 75% for the fixed rules and 50% for the yearly" in text
+    # With no rise, or no crisis in training, there is no gap for the crisis to explain.
+    assert "2008 and 2009" not in display.periods_note(_periods(20, 0.6), "primary")
+    assert "2008 and 2009" not in display.periods_note(_periods(0, 0.8), "primary")
+
+
 def _test_row(**changes: float) -> pd.Series:
-    return pd.Series({"p_value": 0.01, "pbo": 0.01, "deflated_sharpe": 0.99, "trials": 9} | changes)
+    return pd.Series(
+        {"p_value": 0.01, "pbo": 0.01, "benchmark_probability": 0.99, "benchmark_trials": 9}
+        # The version against cash never counts, however good or bad.
+        | {"cash_probability": 0.0}
+        | changes
+    )
 
 
 @pytest.mark.parametrize(
@@ -435,9 +548,9 @@ def _test_row(**changes: float) -> pd.Series:
     [
         ({}, 0, "passes all 3 tests, which is not proof"),
         ({"p_value": 0.4}, 1, "fails 1 of 3"),
-        ({"pbo": 0.2, "deflated_sharpe": 0.5}, 2, "fails 2 of 3"),
-        ({"pbo": 0.68, "deflated_sharpe": 0.09, "p_value": 0.7}, 3, "likely overfit"),
-        ({"p_value": float("nan"), "deflated_sharpe": float("nan")}, 2, "fails 2 of 3"),
+        ({"pbo": 0.2, "benchmark_probability": 0.5}, 2, "fails 2 of 3"),
+        ({"pbo": 0.68, "benchmark_probability": 0.09, "p_value": 0.7}, 3, "likely overfit"),
+        ({"p_value": float("nan"), "benchmark_probability": float("nan")}, 2, "fails 2 of 3"),
     ],
 )
 def test_a_failing_strategy_is_called_failing(
@@ -464,6 +577,12 @@ def test_the_verdict_box_shows_every_failure_and_both_panels(
     assert "not distinguishable from zero in this sample" in evidence["Difference"].tolist()
     assert len(display.degradation(found.strategy_tests)) == 4
     assert len(display.overfitting(found.strategy_tests)) == 4
+    plain, more = (display.deflated(found.strategy_tests, extra) for extra in (0, 7))
+    assert len(plain) == 8
+    assert "N with this session" not in plain
+    assert (more["Trials (N)"] == "24").all()
+    assert (more["N with this session"] == "31 (not persisted)").all()
+    assert len(display.periods(found.strategy_periods)) == 6
     assert len(display.variants(found.strategy_variants)) == 6
     assert len(display.sample_metrics(found.strategy_metrics, "primary")) == 10
     assert not display.folds(found.strategy_folds, "secondary").empty

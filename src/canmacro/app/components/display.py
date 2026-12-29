@@ -247,6 +247,20 @@ def timing_check(
     )
     if len(changed):
         text += " Where they differ, the next-close result governs."
+        for _, r in mine[mine["changed"].astype(bool)].iterrows():
+            low, high = r["check_excess_low"], r["check_excess_high"]
+            if r["panel"] == "primary" and (low > 0 or high < 0):
+                same = mine[
+                    (mine["panel"] == "primary") & (mine["horizon_months"] == r["horizon_months"])
+                ]
+                tested = int(same["check_excess_low"].notna().sum())
+                nearest = min(abs(low), abs(high))
+                text += (
+                    f" {names[r['sector']]} after {labels[r['id']]} now excludes zero, by only "
+                    f"{nearest:.2f} points on an interval {high - low:.2f} points wide. Of the "
+                    f"{tested} primary results at this horizon, about {tested / 20:.1f} would do "
+                    "that by chance. **It is not treated as a finding.**"
+                )
     return text, changed
 
 
@@ -375,7 +389,8 @@ def verdict_box(test: pd.Series, marks: ValidationConfig, bps: float) -> str:
         f"In-sample Sharpe {test['in_sample_sharpe']:.2f} → out-of-sample "
         f"{test['out_of_sample_gross']:.2f}. After {bps:.0f}bp costs: "
         f"{test['out_of_sample_net']:.2f}. PBO = {test['pbo']:.2f}. "
-        f"Deflated Sharpe = {test['deflated_sharpe']:.2f}. **Verdict: {test['verdict']}.**"
+        f"DSR vs benchmark = {test['benchmark_probability']:.2f} (DSR vs cash = "
+        f"{test['cash_probability']:.2f}, not counted). **Verdict: {test['verdict']}.**"
     )
     market = (
         f"XIC bought and held had {test['benchmark_in_sample']:.2f} in-sample and "
@@ -448,14 +463,94 @@ def overfitting(tests: pd.DataFrame) -> pd.DataFrame:
             "Splits": f"{t['pbo_splits']:,}",
             "Best past setting: past Sharpe": f"{t['winner_in_sample']:.2f}",
             "Same setting: Sharpe on the other half": f"{t['winner_out_of_sample']:.2f}",
-            "Best lookback overall": f"{t['best_lookback']} days",
-            "Its Sharpe": f"{t['best_sharpe']:.2f}",
-            "Expected from luck": f"{t['lucky_sharpe']:.2f}",
-            "Trials (N)": t["trials"],
-            "Deflated Sharpe": f"{t['deflated_sharpe']:.2f}",
         }
         for _, t in tests.iterrows()
     )
+
+
+def deflated(tests: pd.DataFrame, extra: int = 0) -> pd.DataFrame:
+    """Both Deflated Sharpe Ratios. `extra` adds the trials run in this browser session."""
+    rows = []
+    for _, t in tests.iterrows():
+        for title, found in (
+            ("DSR vs benchmark (counts)", assessment.deflated_from(t, "benchmark")),
+            ("DSR vs cash (shown only)", assessment.deflated_from(t, "cash")),
+        ):
+            line = {
+                "Panel": t["panel"].capitalize(),
+                "Execution": MODES[t["timing"]],
+                "Measure": title,
+                "Best lookback": f"{t['best_lookback']} days",
+                "Its Sharpe": f"{found.sharpe:.2f}",
+                "Expected from luck": f"{found.threshold:.2f}",
+                "Trials (N)": str(found.trials),
+                "Result": f"{found.probability:.2f}",
+            }
+            if extra:
+                more = found.with_more_trials(extra)
+                line["N with this session"] = f"{more.trials} (not persisted)"
+                line["Result with this session"] = f"{more.probability:.2f}"
+            rows.append(line)
+    return pd.DataFrame(rows)
+
+
+def periods(found: pd.DataFrame) -> pd.DataFrame:
+    """What the calendar alone does to in-sample and out-of-sample Sharpe ratios."""
+    names = {
+        "chosen": "Lookback chosen each year",
+        "fixed": "Same lookback throughout, average of all",
+        "benchmark": "XIC buy and hold",
+    }
+    rows = []
+    for _, r in found[found["timing"] == "next_close"].iterrows():
+        calm = f"{r['in_sample_calm']:.2f}" if r["crisis_share"] else "n/a (starts later)"
+        rows.append(
+            {
+                "Panel": r["panel"].capitalize(),
+                "Series": names[r["series"]],
+                "In-sample": f"{r['in_sample']:.2f}",
+                "In-sample without 2008-09": calm,
+                "Out-of-sample": f"{r['out_of_sample']:.2f}",
+                "Change": f"{r['out_of_sample'] - r['in_sample']:+.2f}",
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def periods_note(found: pd.DataFrame, panel: str) -> str:
+    """Compares the change in the chosen rule with the change in rules that are never re-chosen."""
+    mine = found[(found["panel"] == panel) & (found["timing"] == "next_close")]
+    chosen, fixed, market = (
+        mine[mine["series"] == name].iloc[0] for name in ("chosen", "fixed", "benchmark")
+    )
+
+    def change(r: pd.Series) -> float:
+        return float(r["out_of_sample"] - r["in_sample"])
+
+    text = (
+        f"**{panel.capitalize()} panel.** All {chosen['windows']} training windows start on "
+        f"{chosen['training_from']}. Testing runs from {chosen['tested_from']} to "
+        f"{chosen['tested_to']}, and later training windows also contain earlier testing years. "
+        f"Held fixed throughout, {fixed['rose']} of {fixed['members']} "
+        f"lookbacks had a higher Sharpe ratio in the testing years, by {change(fixed):+.2f} on "
+        f"average. Nothing is chosen there, so that is the calendar. The yearly choice changed by "
+        f"{change(chosen):+.2f}, which is {change(chosen) - change(fixed):+.2f} relative to the "
+        "fixed rules. That is how much its lead over them shrank, not a sign that it fell behind: "
+        f"the lead was {chosen['in_sample'] - fixed['in_sample']:+.2f} in training and "
+        f"{chosen['out_of_sample'] - fixed['out_of_sample']:+.2f} in testing."
+    )
+    if chosen["crisis_share"] and all(change(r) > 0 for r in (chosen, fixed, market)):
+
+        def explained(r: pd.Series) -> str:
+            return f"{100 * (r['in_sample_calm'] - r['in_sample']) / change(r):.0f}%"
+
+        text += (
+            f" 2008 and 2009 are in every training window, {chosen['crisis_share']:.0f}% of the "
+            f"average window, and in no testing year. Leaving them out closes {explained(market)} "
+            f"of the gap for XIC, {explained(fixed)} for the fixed rules and {explained(chosen)} "
+            "for the yearly choice."
+        )
+    return text
 
 
 def sample_metrics(measured: pd.DataFrame, panel: str) -> pd.DataFrame:
@@ -534,8 +629,18 @@ TRIAL_NOTE = (
     "Every configuration ever evaluated is counted in an append-only file, which is checked "
     "against its own git history. **A higher count lowers the Deflated Sharpe Ratio**, because the "
     "best of many tries looks good by luck alone. The trials here are close variants of one rule, "
-    "not independent ones, so counting them all is cautious. The Deflated Sharpe compares with "
-    "zero, not with the market: a rule that mostly holds XIC can score well just because XIC rose."
+    "not independent ones, so counting them all is cautious."
+)
+CASH_NOTE = (
+    "**Why DSR vs cash can pass while the strategy fails:** it only asks whether the rule beat "
+    "cash, and a rule that often holds XIC does that whenever XIC rises. DSR vs benchmark asks "
+    "whether it earned more than XIC, which is the question here. That version does not credit "
+    "lower risk; the bootstrap test, which compares Sharpe ratios, does."
+)
+SESSION_WARNING = (
+    "**Every strategy you test raises the bar for statistical significance, and this count resets "
+    "when the app restarts.** It also resets when you reload the page, so it understates what "
+    "has been tried. Only the committed registry counts towards a reported result."
 )
 WALK_NOTE = (
     "In-sample is the average, over the yearly choices, of the Sharpe ratio the chosen lookback "

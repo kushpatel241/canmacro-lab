@@ -8,7 +8,7 @@ daily returns.
 import datetime as dt
 import json
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 import numpy as np
@@ -32,7 +32,14 @@ from canmacro.validation import (
 RESULTS = ROOT / "data" / "results"
 PANELS = ("primary", "secondary")
 TIMINGS: tuple[Timing, ...] = ("next_close", "same_close")
-TABLES = ("strategy_tests", "strategy_folds", "strategy_variants", "strategy_metrics")
+CRISIS = ("2008-01-01", "2009-12-31")
+TABLES = (
+    "strategy_tests",
+    "strategy_folds",
+    "strategy_variants",
+    "strategy_metrics",
+    "strategy_periods",
+)
 
 
 @dataclass(frozen=True)
@@ -41,6 +48,7 @@ class Assessment:
     strategy_folds: pd.DataFrame  # every walk-forward choice
     strategy_variants: pd.DataFrame  # every configuration, good or bad
     strategy_metrics: pd.DataFrame  # in-sample and out-of-sample, beside the references
+    strategy_periods: pd.DataFrame  # what the calendar does to in-sample and out-of-sample
     meta: dict[str, object]
 
 
@@ -57,11 +65,11 @@ def failures(test: pd.Series, marks: ValidationConfig) -> list[str]:
             f"the best past setting too often fell in the bottom half afterwards (PBO = "
             f"{test['pbo']:.2f}; below {marks.max_pbo:.2f} is needed)"
         )
-    if not test["deflated_sharpe"] > marks.min_deflated_sharpe:
+    if not test["benchmark_probability"] > marks.min_deflated_sharpe:
         found.append(
-            f"after {test['trials']} trials, luck could explain its best Sharpe ratio (deflated "
-            f"Sharpe = {test['deflated_sharpe']:.2f}; above {marks.min_deflated_sharpe:.2f} is "
-            "needed)"
+            f"after {test['benchmark_trials']} trials, luck could explain its best return above "
+            f"XIC's (DSR vs benchmark = {test['benchmark_probability']:.2f}; above "
+            f"{marks.min_deflated_sharpe:.2f} is needed)"
         )
     return found
 
@@ -93,6 +101,11 @@ class Run:
 
     def excess(self, book: engine.Book) -> pd.Series:
         return walkforward.excess(book, self.risk_free)
+
+    def active(self, book: engine.Book) -> pd.Series:
+        """Daily net return above the benchmark's, on the same days."""
+        result: pd.Series = book.returns - self.benchmark.net.returns.loc[book.returns.index]
+        return result
 
     def sharpe(self, book: engine.Book) -> float:
         return metrics.sharpe(self.excess(book))
@@ -144,6 +157,12 @@ def _until(book: engine.Book, day: pd.Timestamp) -> engine.Book:
     )
 
 
+def deflated_from(test: pd.Series, against: registry.Against) -> deflated_sharpe.Deflated:
+    """Rebuild one Deflated Sharpe from a saved row."""
+    names = [f.name for f in fields(deflated_sharpe.Deflated)]
+    return deflated_sharpe.Deflated(**{n: test[f"{against}_{n}"] for n in names})
+
+
 def _switches_per_year(book: engine.Book) -> float:
     """How often the holding changed after opening."""
     return float((book.turnover.iloc[1:] > 0).sum() / metrics.years(book))
@@ -158,7 +177,11 @@ def _trials(run: Run, shared: dict[str, object], family: str, as_of: str) -> lis
         early, late, full = (
             metrics.sharpe(x) for x in (net.loc[:first], net.loc[net.index > first], net)
         )
-        found.append(registry.Trial(family, parameters, early, late, full, as_of))
+        found.append(
+            registry.Trial(
+                family, parameters, early, late, full, as_of, metrics.sharpe(run.active(test.net))
+            )
+        )
     return found
 
 
@@ -225,6 +248,56 @@ def _metrics(run: Run) -> list[dict[str, object]]:
     return rows
 
 
+def _periods(run: Run) -> list[dict[str, object]]:
+    """Separates what choosing a lookback did from what the calendar did. Before costs.
+
+    Rules that are never re-chosen cannot be overfitted by the choice, so any change they show
+    between training and testing comes from the periods themselves.
+    """
+    folds = run.walk.folds
+    series = {n: run.excess(b.gross) for n, b in run.walk.variants.items()}
+    market = series["benchmark"] = run.excess(run.benchmark.gross)
+    tested = run.walk.chosen.gross.returns.index
+
+    def outside_crisis(days: pd.Series) -> pd.Series:
+        during = (days.index >= CRISIS[0]) & (days.index <= CRISIS[1])
+        kept: pd.Series = days.loc[~during]
+        return kept
+
+    # For each line of the table: which series every fold was trained on, and what followed.
+    lines: dict[str, list[tuple[list[str], pd.Series]]] = {
+        "chosen": [([f.chosen for f in folds], run.excess(run.walk.chosen.gross))],
+        "fixed": [([n] * len(folds), series[n].loc[tested]) for n in run.walk.variants],
+        "benchmark": [(["benchmark"] * len(folds), market.loc[tested])],
+    }
+    lengths = [(len(w), len(outside_crisis(w))) for w in (market.loc[: f.decided] for f in folds)]
+    rows = []
+    for name, members in lines.items():
+        before, calm, after = [], [], []
+        for names, later in members:
+            windows = [series[n].loc[: f.decided] for n, f in zip(names, folds, strict=True)]
+            before.append(np.mean([metrics.sharpe(w) for w in windows]))
+            calm.append(np.mean([metrics.sharpe(outside_crisis(w)) for w in windows]))
+            after.append(metrics.sharpe(later))
+        rows.append(
+            {
+                **run.tag,
+                "series": name,
+                "members": len(members),
+                "in_sample": float(np.mean(before)),
+                "in_sample_calm": float(np.mean(calm)),
+                "out_of_sample": float(np.mean(after)),
+                "rose": int(np.sum(np.array(after) > np.array(before))),
+                "crisis_share": 100 * float(np.mean([1 - kept / n for n, kept in lengths])),
+                "windows": len(folds),
+                "training_from": f"{market.index[0]:%Y-%m-%d}",
+                "tested_from": f"{tested[0]:%Y-%m-%d}",
+                "tested_to": f"{tested[-1]:%Y-%m-%d}",
+            }
+        )
+    return rows
+
+
 def _tests(run: Run, config: Config, counted: registry.Family) -> dict[str, object]:
     """The figures behind the verdict. Everything but the two gross Sharpe ratios is net."""
     marks, book, market = config.validation, run.walk.chosen.net, run.benchmark_later.net
@@ -240,7 +313,17 @@ def _tests(run: Run, config: Config, counted: registry.Family) -> dict[str, obje
     net = pd.DataFrame({n: run.excess(t.net) for n, t in run.walk.variants.items()})
     split = pbo.estimate(net, marks.cscv_blocks)
     best = str(net.apply(metrics.sharpe).idxmax())
-    deflated = deflated_sharpe.deflate(net[best], counted, run.panel)
+    series: dict[registry.Against, pd.Series] = {
+        "cash": net[best],
+        "benchmark": run.active(run.walk.variants[best].net),
+    }
+    deflated = {
+        f"{against}_{key}": value
+        for against, returns in series.items()
+        for key, value in asdict(
+            deflated_sharpe.deflate(returns, counted, run.panel, against)
+        ).items()
+    }
     return {
         **run.tag,
         "out_of_sample_gross": run.sharpe(run.walk.chosen.gross),
@@ -261,13 +344,7 @@ def _tests(run: Run, config: Config, counted: registry.Family) -> dict[str, obje
         "winner_in_sample": split.winner_in_sample,
         "winner_out_of_sample": split.winner_out_of_sample,
         "best_lookback": int(best),
-        "best_sharpe": deflated.sharpe,
-        "lucky_sharpe": deflated.threshold,
-        "deflated_sharpe": deflated.probability,
-        "trials": deflated.trials,
-        "observations": deflated.observations,
-        "skew": deflated.skew,
-        "kurtosis": deflated.kurtosis,
+        **deflated,
         "switches_per_year": _switches_per_year(book),
         "turnover": float(book.turnover.sum() / metrics.years(book)),
         "opened": f"{book.opened:%Y-%m-%d}",
@@ -323,6 +400,7 @@ def trend_family(
         pd.DataFrame(row for run in runs for row in _folds(run)),
         pd.DataFrame(row for run in runs for row in _variants(run)),
         measured,
+        pd.DataFrame(row for run in runs for row in _periods(run)),
         {
             "family": name,
             "data_as_of": as_of,

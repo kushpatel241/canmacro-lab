@@ -36,13 +36,21 @@ def report(found: assessment.Assessment, config: Config) -> str:
         f"{markdown(display.folds(found.strategy_folds, panel))}"
         for panel in assessment.PANELS
     )
+    first = governing[governing["panel"] == "primary"].iloc[0]
+    main, low, high = (
+        f"{first[k]:.2f}" for k in ("out_of_sample_net", "sharpe_low", "sharpe_high")
+    )
+    why = "\n\n".join(
+        display.periods_note(found.strategy_periods, panel) for panel in assessment.PANELS
+    )
     return f"""# Strategy tests: XIC above its moving average
 
 > {display.DISCLAIMER}
 
 Data as of {meta["data_as_of"]}, input hash `{meta["input_hash"]}`, seed {meta["seed"]},
 {meta["resamples"]:,} bootstrap resamples, {meta["trials"]} registered trials. The rule, the 30
-lookbacks and the pass marks were fixed in PREREGISTRATION.md, section 5, before this was run.
+lookbacks and the pass marks were fixed in PREREGISTRATION.md, section 5, before this was run. The
+DSR vs benchmark was added after those results were seen (section 6).
 
 {display.TREND_RULE}
 
@@ -56,6 +64,21 @@ lookbacks and the pass marks were fixed in PREREGISTRATION.md, section 5, before
 
 {display.WALK_NOTE}
 
+### Why out-of-sample can look better than in-sample
+
+{markdown(display.periods(found.strategy_periods))}
+
+{why}
+
+Out-of-sample beating in-sample can be a sign of a bug, such as a choice that uses later data. This
+was checked. Separate code reproduced every yearly choice and the out-of-sample result, and a test
+confirms that changing later returns never changes an earlier choice. The rise also appears in rules
+where nothing is chosen, where that kind of bug is impossible. What 2008-09 does not explain is
+small beside the uncertainty: the out-of-sample Sharpe ratio on the primary panel is {main} with a
+95% interval of {low} to {high}, after costs.
+
+Sharpe ratios in the table are before costs. In-sample figures average the training windows.
+
 ## Is it better than holding XIC?
 
 {markdown(display.sharpe_evidence(tests))}
@@ -65,6 +88,10 @@ Out-of-sample and after costs, with 95% bootstrap intervals.
 ## Overfitting and luck
 
 {markdown(display.overfitting(tests))}
+
+{markdown(display.deflated(tests))}
+
+{display.CASH_NOTE}
 
 {display.TRIAL_NOTE}
 

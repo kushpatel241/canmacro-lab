@@ -162,3 +162,12 @@ This entry was committed before the new figure was computed.
   The bootstrap test compares Sharpe ratios, so it does credit lower risk. The two are read together.
 - **Direction.** This can only make the verdict stricter or leave it as it is, because the strategy
   already passes "DSR vs cash" on both panels.
+
+### What it showed
+
+- **DSR vs benchmark is 0.12 on the primary panel and 0.07 on the secondary.** It fails on both, so the
+  strategy now fails three of three tests. DSR vs cash is unchanged at 0.97 and 0.99.
+- The 80-day lookback also has the best active-return Sharpe on both panels (+0.02 and -0.08), so
+  keeping the same lookback made no difference.
+- The registry still has 120 rows. The new column was added after checking that every earlier value
+  was identical.

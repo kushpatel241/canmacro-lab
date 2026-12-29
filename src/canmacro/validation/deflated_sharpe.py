@@ -6,16 +6,20 @@ reproduce its worked example. Sharpe ratios inside the formulas are per day, not
 
 The paper asks for independent trials. Variants of one rule are not independent, so counting
 every one of them overstates N, which lowers the result. It errs on the cautious side.
+
+There are two versions. Against cash, a rule that often holds the benchmark can pass just because
+the benchmark rose. Against the benchmark, the same formula is applied to the daily return above
+the benchmark's, and that is the version the verdict uses. It is not adjusted for risk.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
 from scipy import stats
 
 from canmacro.validation.metrics import TRADING_DAYS
-from canmacro.validation.registry import Family
+from canmacro.validation.registry import Against, Family
 
 
 @dataclass(frozen=True)
@@ -27,6 +31,18 @@ class Deflated:
     observations: int
     skew: float
     kurtosis: float  # 3 for a normal distribution
+
+    def with_more_trials(self, extra: int) -> "Deflated":
+        """The same result had `extra` more trials been run, with their spread unchanged."""
+        if extra == 0:
+            return self
+        total = self.trials + extra
+        rise = expected_maximum(1.0, total) / expected_maximum(1.0, self.trials)
+        scale, threshold = np.sqrt(TRADING_DAYS), self.threshold * rise
+        found = probability(
+            self.sharpe / scale, threshold / scale, self.observations, self.skew, self.kurtosis
+        )
+        return replace(self, probability=found, threshold=threshold, trials=total)
 
 
 def expected_maximum(variance: float, trials: int) -> float:
@@ -45,8 +61,10 @@ def probability(
     return float(stats.norm.cdf((sharpe - threshold) * np.sqrt(observations - 1) / np.sqrt(spread)))
 
 
-def deflate(excess: pd.Series, family: Family, panel: str) -> Deflated:
+def deflate(excess: pd.Series, family: Family, panel: str, against: Against) -> Deflated:
     """Deflate the best strategy on a panel by every trial its family ever registered.
+
+    `excess` holds its daily returns above cash or above the benchmark, matching `against`.
 
     N counts the whole family, on both panels and in both execution modes. The variance is taken
     across the trials on this panel, because the panels cover different market conditions.
@@ -54,7 +72,7 @@ def deflate(excess: pd.Series, family: Family, panel: str) -> Deflated:
     scale = np.sqrt(TRADING_DAYS)
     values = excess.to_numpy(dtype=np.float64)
     sharpe = float(values.mean() / values.std(ddof=1))
-    variance = float(family.sharpes(panel).var(ddof=1)) / TRADING_DAYS
+    variance = float(family.sharpes(panel, against).var(ddof=1)) / TRADING_DAYS
     threshold = expected_maximum(variance, family.count)
     skew, kurtosis = float(stats.skew(values)), float(stats.kurtosis(values, fisher=False))
     return Deflated(

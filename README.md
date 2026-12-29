@@ -6,7 +6,7 @@ conditions, and does that relationship survive honest testing?
 > **Not investment advice.** This is a research project. It covers sector ETFs only and
 > recommends nothing.
 
-**Status: Phase 5 of 8 (honest testing), awaiting confirmation.** The data checks are in
+**Status: Phase 5 of 8 (honest testing) is complete.** The data checks are in
 [data/verification.md](data/verification.md), the regime and event results in
 [data/regimes_and_events.md](data/regimes_and_events.md), the two reference portfolios in
 [data/reference_portfolios.md](data/reference_portfolios.md), and the first strategy test in
@@ -289,27 +289,37 @@ shown as failing.
 |---|---|---|
 | Walk-forward with bootstrap | Is the out-of-sample Sharpe ratio, after costs, better than XIC's? | p < 0.05 |
 | Probability of Backtest Overfitting | How often does the best past setting land in the bottom half afterwards? | below 0.05; "likely overfit" from 0.5 |
-| Deflated Sharpe Ratio | Could the best of this many tries look this good by luck? | above 0.95 |
+| Deflated Sharpe Ratio against XIC | Could the best of this many tries beat XIC's return by this much through luck? | above 0.95 |
 
 - **Walk-forward.** At least 60 months of training, expanding by a year at a time. Settings are
   chosen on training data only, and switching between them pays trading costs.
 - **PBO.** 16 blocks, so 12,870 splits. The source paper prints 12,780, which is a misprint.
 - **Deflated Sharpe.** Both formulas were checked against the source paper, and the tests reproduce
   its worked example. The number of trials is read from `data/trials.parquet`, where every
-  configuration ever evaluated is recorded. A test compares every committed version of that file with
+  configuration ever evaluated is recorded. The version that counts is measured on returns above
+  XIC's. The version against cash is still shown. A test compares every committed version of that file with
   the one before, and fails if a row was changed or removed.
 - **Bootstrap.** 10,000 resamples of whole blocks of days, keeping the strategy and XIC together.
 
 **First result.** XIC held only when above its moving average, with 30 lookbacks on two panels in
 two execution modes: 120 trials. The rule and the pass marks were committed before it was run.
 
-| Panel | In-sample Sharpe | Out-of-sample | After costs | XIC, same days | p-value | PBO | Deflated Sharpe | Verdict |
-|---|---|---|---|---|---|---|---|---|
-| Primary | 0.70 | 0.80 | 0.76 | 0.58 | 0.14 | 0.21 | 0.97 | fails 2 of 3 |
-| Secondary | 0.99 | 0.75 | 0.71 | 0.69 | 0.40 | 0.25 | 0.99 | fails 2 of 3 |
+| Panel | In-sample Sharpe | Out-of-sample | After costs | XIC, same days | p-value | PBO | DSR vs benchmark | DSR vs cash | Verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| Primary | 0.70 | 0.80 | 0.76 | 0.58 | 0.14 | 0.21 | 0.12 | 0.97 | fails 3 of 3 |
+| Secondary | 0.99 | 0.75 | 0.71 | 0.69 | 0.40 | 0.25 | 0.07 | 0.99 | fails 3 of 3 |
 
-It is not shown to beat holding XIC on either panel. It passes the Deflated Sharpe test because that
-test compares with zero, and a rule that often holds XIC gains when XIC rises. The p-value rests on
+It is not shown to beat holding XIC on either panel. **The two Deflated Sharpe columns are worth
+comparing.** Against cash the rule passes, because a rule that often holds XIC gains whenever XIC
+rises. Against XIC it fails clearly. The benchmark version was added after the first results were
+seen; PREREGISTRATION.md, section 6, gives the reason.
+
+On the primary panel the out-of-sample Sharpe ratio is higher than the in-sample one. That comes
+from the calendar, not from the rule: all 30 lookbacks did better in the testing years even when
+held fixed. [data/strategy_tests.md](data/strategy_tests.md) has the breakdown, including how much of
+it is due to 2008-09.
+
+The p-value rests on
 an average block length of 87 and 65 trading days; with fixed blocks of 1 to 63 days it stays
 between 0.15 and 0.22 on the primary panel and between 0.40 and 0.47 on the secondary.
 
@@ -381,6 +391,23 @@ These figures cover revisions since August 2022 only, so they understate the tot
 
 From 2026-12-28, each new version is saved unmodified in `data/vintages/ebp/`. The live
 portfolio must use only the version available on the signal date.
+
+## Deployment limitations
+
+Streamlit Community Cloud discards files when the app restarts. If the app saved its own trials, the
+count would silently fall back and inflate the Deflated Sharpe Ratio. So:
+
+- `data/trials.parquet` in this repository is the only source of N for any reported result. Scripts
+  add to it, and the change is committed.
+- The app cannot write to it. The write function refuses whenever Streamlit is running, on a local
+  computer too.
+- The app counts what a visitor tries in "trials this session", which is **not persisted**. It
+  resets when the app restarts and when the page is reloaded, and each visitor has their own.
+- When that count would change a displayed Deflated Sharpe, both versions are shown. The registered
+  N governs.
+
+The session count therefore understates how much has really been tried. A strategy found by trying
+many settings in the app has not passed anything until it is registered and rerun by a script.
 
 ## How the live record will be proven
 

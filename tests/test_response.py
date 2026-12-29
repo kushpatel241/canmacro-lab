@@ -7,10 +7,11 @@ import pytest
 from streamlit.testing.v1 import AppTest
 from synthetic import CONFIG, macro, prices
 
-from canmacro.app.components import charts, display
+from canmacro.app.components import charts, display, session
 from canmacro.config import ROOT
 from canmacro.data import DataError
 from canmacro.features import response, study
+from canmacro.validation import registry
 from canmacro.validation.bootstrap import Interval
 
 APP = ROOT / "src" / "canmacro" / "app"
@@ -246,6 +247,46 @@ def test_pages_render_offline_with_the_disclaimer(
     assert not app.exception
     assert "Not investment advice" in app.warning[0].value
     assert "Not investment advice" in app.caption[-1].value
+
+
+def test_lab_page_counts_session_trials_apart_and_never_saves_them() -> None:
+    before = registry.PATH.read_bytes()
+    app = AppTest.from_file(str(APP / "pages" / "3_strategy_lab.py"), default_timeout=60).run()
+    canonical = str(len(registry.read()))
+    assert [m.value for m in app.metric] == [canonical, "0"]
+    assert any("raises the bar" in w.value for w in app.warning)
+    assert not any("N with this session" in t.value for t in app.table)
+
+    app.session_state[session.KEY] = {"a", "b", "c"}
+    app.run()
+    assert not app.exception
+    assert [m.value for m in app.metric] == [canonical, "3"]
+    shown = next(t.value for t in app.table if "N with this session" in t.value)
+    assert (shown["Trials (N)"] == canonical).all()
+    assert (shown["N with this session"] == f"{int(canonical) + 3} (not persisted)").all()
+    assert registry.PATH.read_bytes() == before
+
+
+def test_session_counter_ignores_repeats_and_registered_trials() -> None:
+    def script() -> None:
+        import json
+
+        import streamlit as st
+
+        from canmacro.app.components import session
+        from canmacro.validation import registry
+
+        def trial(settings: dict[str, object]) -> registry.Trial:
+            return registry.Trial("xic_trend", settings, 0, 0, 0, "2026-01-01", 0)
+
+        session.note_trial(trial({"new": 1}))
+        session.note_trial(trial({"new": 1}))
+        session.note_trial(trial(json.loads(registry.read()["parameters"].iloc[0])))
+        st.write(str(session.count()))
+
+    app = AppTest.from_function(script, default_timeout=60).run()
+    assert not app.exception
+    assert app.markdown[0].value == "1"
 
 
 def test_event_page_shows_the_label_and_small_sample_note() -> None:

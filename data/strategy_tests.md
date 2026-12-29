@@ -5,23 +5,26 @@
 
 Data as of 2026-12-24, input hash `4f6f3683e021`, seed 42,
 10,000 bootstrap resamples, 120 registered trials. The rule, the 30
-lookbacks and the pass marks were fixed in PREREGISTRATION.md, section 5, before this was run.
+lookbacks and the pass marks were fixed in PREREGISTRATION.md, section 5, before this was run. The
+DSR vs benchmark was added after those results were seen (section 6).
 
 Hold XIC when its total-return price is above its own moving average at the month-end close, otherwise hold cash. The lookback is chosen once a year from 30 candidates, using only the past. This rule was picked because it is simple, to exercise the tests. It is not a recommendation.
 
-**Primary panel, 2011-01-04 to 2026-12-24.** In-sample Sharpe 0.70 → out-of-sample 0.80. After 10bp costs: 0.76. PBO = 0.21. Deflated Sharpe = 0.97. **Verdict: this strategy fails 2 of 3 tests, so it is not shown to work.**
+**Primary panel, 2011-01-04 to 2026-12-24.** In-sample Sharpe 0.70 → out-of-sample 0.80. After 10bp costs: 0.76. PBO = 0.21. DSR vs benchmark = 0.12 (DSR vs cash = 0.97, not counted). **Verdict: this strategy fails 3 of 3 tests, so it is not shown to work.**
 
 XIC bought and held had 0.31 in-sample and 0.58 out-of-sample, so the strategy's lead went from +0.39 to +0.18 after costs.
 
 - Fails: its out-of-sample Sharpe ratio is not shown to be better than XIC's (p = 0.14; below 0.05 is needed).
 - Fails: the best past setting too often fell in the bottom half afterwards (PBO = 0.21; below 0.05 is needed).
+- Fails: after 120 trials, luck could explain its best return above XIC's (DSR vs benchmark = 0.12; above 0.95 is needed).
 
-**Secondary panel, 2017-02-01 to 2026-12-24.** In-sample Sharpe 0.99 → out-of-sample 0.75. After 10bp costs: 0.71. PBO = 0.25. Deflated Sharpe = 0.99. **Verdict: this strategy fails 2 of 3 tests, so it is not shown to work.**
+**Secondary panel, 2017-02-01 to 2026-12-24.** In-sample Sharpe 0.99 → out-of-sample 0.75. After 10bp costs: 0.71. PBO = 0.25. DSR vs benchmark = 0.07 (DSR vs cash = 0.99, not counted). **Verdict: this strategy fails 3 of 3 tests, so it is not shown to work.**
 
 XIC bought and held had 0.56 in-sample and 0.69 out-of-sample, so the strategy's lead went from +0.43 to +0.03 after costs.
 
 - Fails: its out-of-sample Sharpe ratio is not shown to be better than XIC's (p = 0.40; below 0.05 is needed).
 - Fails: the best past setting too often fell in the bottom half afterwards (PBO = 0.25; below 0.05 is needed).
+- Fails: after 120 trials, luck could explain its best return above XIC's (DSR vs benchmark = 0.07; above 0.95 is needed).
 
 **Execution:** a signal known at one day's close is traded at the next day's close (`next_close`), and that mode governs. `same_close` would assume execution in the closing auction on the signal date. It is shown only so that the gap is visible, over the same days. This rule reads the closing price itself, so trading at that same close is impossible.
 
@@ -36,6 +39,30 @@ XIC bought and held had 0.56 in-sample and 0.69 out-of-sample, so the strategy's
 
 In-sample is the average, over the yearly choices, of the Sharpe ratio the chosen lookback had shown up to then. Out-of-sample is one portfolio joined from what each choice earned afterwards. The two cover different years, so XIC is shown for the same periods. Both are before costs unless marked.
 
+### Why out-of-sample can look better than in-sample
+
+| Panel | Series | In-sample | In-sample without 2008-09 | Out-of-sample | Change |
+| --- | --- | --- | --- | --- | --- |
+| Primary | Lookback chosen each year | 0.70 | 0.75 | 0.80 | +0.10 |
+| Primary | Same lookback throughout, average of all | 0.42 | 0.56 | 0.63 | +0.21 |
+| Primary | XIC buy and hold | 0.31 | 0.54 | 0.58 | +0.28 |
+| Secondary | Lookback chosen each year | 0.99 | n/a (starts later) | 0.75 | -0.24 |
+| Secondary | Same lookback throughout, average of all | 0.63 | n/a (starts later) | 0.67 | +0.03 |
+| Secondary | XIC buy and hold | 0.56 | n/a (starts later) | 0.69 | +0.13 |
+
+**Primary panel.** All 16 training windows start on 2005-12-30. Testing runs from 2011-01-05 to 2026-12-24, and later training windows also contain earlier testing years. Held fixed throughout, 30 of 30 lookbacks had a higher Sharpe ratio in the testing years, by +0.21 on average. Nothing is chosen there, so that is the calendar. The yearly choice changed by +0.10, which is -0.11 relative to the fixed rules. That is how much its lead over them shrank, not a sign that it fell behind: the lead was +0.28 in training and +0.17 in testing. 2008 and 2009 are in every training window, 19% of the average window, and in no testing year. Leaving them out closes 84% of the gap for XIC, 68% for the fixed rules and 51% for the yearly choice.
+
+**Secondary panel.** All 10 training windows start on 2012-01-26. Testing runs from 2017-02-02 to 2026-12-24, and later training windows also contain earlier testing years. Held fixed throughout, 17 of 30 lookbacks had a higher Sharpe ratio in the testing years, by +0.03 on average. Nothing is chosen there, so that is the calendar. The yearly choice changed by -0.24, which is -0.27 relative to the fixed rules. That is how much its lead over them shrank, not a sign that it fell behind: the lead was +0.35 in training and +0.08 in testing.
+
+Out-of-sample beating in-sample can be a sign of a bug, such as a choice that uses later data. This
+was checked. Separate code reproduced every yearly choice and the out-of-sample result, and a test
+confirms that changing later returns never changes an earlier choice. The rise also appears in rules
+where nothing is chosen, where that kind of bug is impossible. What 2008-09 does not explain is
+small beside the uncertainty: the out-of-sample Sharpe ratio on the primary panel is 0.76 with a
+95% interval of 0.30 to 1.23, after costs.
+
+Sharpe ratios in the table are before costs. In-sample figures average the training windows.
+
 ## Is it better than holding XIC?
 
 | Panel | Execution | CAGR | Sharpe | Sharpe minus XIC's | Difference | p-value (no better than XIC) |
@@ -49,14 +76,27 @@ Out-of-sample and after costs, with 95% bootstrap intervals.
 
 ## Overfitting and luck
 
-| Panel | Execution | PBO | Splits | Best past setting: past Sharpe | Same setting: Sharpe on the other half | Best lookback overall | Its Sharpe | Expected from luck | Trials (N) | Deflated Sharpe |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Primary | next_close (governs) | 0.21 | 12,870 | 0.79 | 0.63 | 80 days | 0.78 | 0.35 | 120 | 0.97 |
-| Primary | same_close (not achievable, comparison only) | 0.10 | 12,870 | 0.84 | 0.73 | 80 days | 0.83 | 0.35 | 120 | 0.98 |
-| Secondary | next_close (governs) | 0.25 | 12,870 | 0.96 | 0.76 | 80 days | 0.93 | 0.34 | 120 | 0.99 |
-| Secondary | same_close (not achievable, comparison only) | 0.15 | 12,870 | 1.00 | 0.85 | 80 days | 0.99 | 0.34 | 120 | 0.99 |
+| Panel | Execution | PBO | Splits | Best past setting: past Sharpe | Same setting: Sharpe on the other half |
+| --- | --- | --- | --- | --- | --- |
+| Primary | next_close (governs) | 0.21 | 12,870 | 0.79 | 0.63 |
+| Primary | same_close (not achievable, comparison only) | 0.10 | 12,870 | 0.84 | 0.73 |
+| Secondary | next_close (governs) | 0.25 | 12,870 | 0.96 | 0.76 |
+| Secondary | same_close (not achievable, comparison only) | 0.15 | 12,870 | 1.00 | 0.85 |
 
-Every configuration ever evaluated is counted in an append-only file, which is checked against its own git history. **A higher count lowers the Deflated Sharpe Ratio**, because the best of many tries looks good by luck alone. The trials here are close variants of one rule, not independent ones, so counting them all is cautious. The Deflated Sharpe compares with zero, not with the market: a rule that mostly holds XIC can score well just because XIC rose.
+| Panel | Execution | Measure | Best lookback | Its Sharpe | Expected from luck | Trials (N) | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Primary | next_close (governs) | DSR vs benchmark (counts) | 80 days | 0.02 | 0.27 | 120 | 0.12 |
+| Primary | next_close (governs) | DSR vs cash (shown only) | 80 days | 0.78 | 0.35 | 120 | 0.97 |
+| Primary | same_close (not achievable, comparison only) | DSR vs benchmark (counts) | 80 days | 0.06 | 0.27 | 120 | 0.16 |
+| Primary | same_close (not achievable, comparison only) | DSR vs cash (shown only) | 80 days | 0.83 | 0.35 | 120 | 0.98 |
+| Secondary | next_close (governs) | DSR vs benchmark (counts) | 80 days | -0.08 | 0.32 | 120 | 0.07 |
+| Secondary | next_close (governs) | DSR vs cash (shown only) | 80 days | 0.93 | 0.34 | 120 | 0.99 |
+| Secondary | same_close (not achievable, comparison only) | DSR vs benchmark (counts) | 80 days | -0.04 | 0.32 | 120 | 0.09 |
+| Secondary | same_close (not achievable, comparison only) | DSR vs cash (shown only) | 80 days | 0.99 | 0.34 | 120 | 0.99 |
+
+**Why DSR vs cash can pass while the strategy fails:** it only asks whether the rule beat cash, and a rule that often holds XIC does that whenever XIC rises. DSR vs benchmark asks whether it earned more than XIC, which is the question here. That version does not credit lower risk; the bootstrap test, which compares Sharpe ratios, does.
+
+Every configuration ever evaluated is counted in an append-only file, which is checked against its own git history. **A higher count lowers the Deflated Sharpe Ratio**, because the best of many tries looks good by luck alone. The trials here are close variants of one rule, not independent ones, so counting them all is cautious.
 
 ## All metrics and every yearly choice
 

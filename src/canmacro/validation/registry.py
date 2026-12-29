@@ -4,6 +4,9 @@ The Deflated Sharpe Ratio is only as honest as its count of trials. Every config
 ever evaluated adds one row here, and the count is read from here and nowhere else. A repeated
 configuration is not a new trial. There is no way to remove a row, and tests/test_validation.py
 checks every committed version of the file against the one before it.
+
+Only scripts write here, and the result is committed. The app never does: its host discards files
+on restart, so trials saved there would vanish and the count would silently fall.
 """
 
 import hashlib
@@ -12,13 +15,20 @@ import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import pandas as pd
+from streamlit import runtime
 
 from canmacro.config import ROOT
 from canmacro.data import DataError
 
 PATH = ROOT / "data" / "trials.parquet"
+Against = Literal["cash", "benchmark"]
+MEASURES: dict[Against, str] = {
+    "cash": "full_sample_sharpe",
+    "benchmark": "full_sample_active_sharpe",
+}
 COLUMNS = {
     "timestamp": "datetime64[us, UTC]",
     "family": "str",
@@ -28,6 +38,7 @@ COLUMNS = {
     "out_of_sample_sharpe": "float64",  # every later month
     "full_sample_sharpe": "float64",  # both together: the one a choice is made on
     "data_as_of": "str",
+    "full_sample_active_sharpe": "float64",  # of the return above the benchmark's
 }
 
 
@@ -39,6 +50,7 @@ class Trial:
     out_of_sample_sharpe: float
     full_sample_sharpe: float
     data_as_of: str
+    full_sample_active_sharpe: float
 
     @property
     def config_hash(self) -> str:
@@ -57,10 +69,10 @@ class Family:
     def count(self) -> int:
         return len(self.rows)
 
-    def sharpes(self, panel: str) -> pd.Series:
-        """Full-sample Sharpe ratios of the trials measured on one panel."""
+    def sharpes(self, panel: str, against: Against) -> pd.Series:
+        """Full-sample Sharpe ratios, above cash or above the benchmark, on one panel."""
         panels = self.rows["parameters"].map(lambda text: json.loads(text)["panel"])
-        found: pd.Series = self.rows.loc[panels == panel, "full_sample_sharpe"]
+        found: pd.Series = self.rows.loc[panels == panel, MEASURES[against]]
         return found
 
 
@@ -86,6 +98,10 @@ def check_extends(before: pd.DataFrame, after: pd.DataFrame) -> None:
 
 def record(trials: Sequence[Trial], path: Path = PATH) -> int:
     """Append configurations never seen before. Returns how many were new."""
+    if runtime.exists():
+        raise DataError(
+            "The app may not write to the trial registry. Run a script and commit the result."
+        )
     before = read(path)
     known = set(before["config_hash"])
     fresh = {t.config_hash: t for t in trials if t.config_hash not in known}
@@ -102,6 +118,7 @@ def record(trials: Sequence[Trial], path: Path = PATH) -> int:
             "out_of_sample_sharpe": t.out_of_sample_sharpe,
             "full_sample_sharpe": t.full_sample_sharpe,
             "data_as_of": t.data_as_of,
+            "full_sample_active_sharpe": t.full_sample_active_sharpe,
         }
         for key, t in fresh.items()
     ).astype(COLUMNS)

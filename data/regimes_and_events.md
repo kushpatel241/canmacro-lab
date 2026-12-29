@@ -76,7 +76,7 @@ Results use standard errors clustered by month: 251 clusters in the primary pane
 
 ### Check: trading at the next day's close
 
-Waiting for the next day's close (`next_close`) changes 1 of 28 regime conclusions. Where they differ, the next-close result governs.
+Waiting for the next day's close (`next_close`) changes 1 of 28 regime conclusions. Where they differ, the next-close result governs. Materials (XMA) after Growth- / Inflation+ now excludes zero, by only 0.10 points on an interval 5.07 points wide. Of the 12 primary results at this horizon, about 0.6 would do that by chance. **It is not treated as a finding.**
 
 | Condition | Sector | Months ahead | Panel | Main result | Next close (governs) |
 | --- | --- | --- | --- | --- | --- |
@@ -207,7 +207,7 @@ windows do not overlap, which is the real amount of evidence behind each average
 
 ## Sector returns after each event
 
-**Execution:** these returns start at the close of the signal day (`same_close`), so they assume execution in the closing auction on the signal date. Waiting for the next day's close (`next_close`) changes 1 of 280 event conclusions. Where they differ, the next-close result governs.
+**Execution:** these returns start at the close of the signal day (`same_close`), so they assume execution in the closing auction on the signal date. Waiting for the next day's close (`next_close`) changes 1 of 280 event conclusions. Where they differ, the next-close result governs. Materials (XMA) after Canadian CPI year-over-year crosses above 3% now excludes zero, by only 0.41 points on an interval 9.23 points wide. Of the 27 primary results at this horizon, about 1.4 would do that by chance. **It is not treated as a finding.**
 
 | Condition | Sector | Months ahead | Panel | Main result | Next close (governs) |
 | --- | --- | --- | --- | --- | --- |
