@@ -6,8 +6,7 @@ conditions, and does that relationship survive honest testing?
 > **Not investment advice.** This is a research project. It covers sector ETFs only and
 > recommends nothing.
 
-**Status: Phase 2 of 8 (data layer), complete except for oil**, which needs a free EIA API key.
-Every other check passes. No analysis exists yet. See [data/verification.md](data/verification.md).
+**Status: Phase 2 of 8 (data layer) is complete.** Every check passes. No analysis exists yet. See [data/verification.md](data/verification.md).
 
 ## What this project does not claim
 
@@ -82,8 +81,7 @@ Results are reported on two panels, to December 2026:
 | **Secondary**, a robustness check | The same plus XUT | 2012-01-24 | 14.9 | 1 | 0 |
 
 XIC is the benchmark; the others hold financials, energy, materials and utilities. A full cycle
-runs from one peak to the next, or one trough to the next. Oil is not included yet. The EIA's
-daily series begins in January 1986, so it should not shorten either panel.
+runs from one peak to the next, or one trough to the next.
 
 A third panel is possible but has not been built: financials and energy only, from 2001-03-29
 (25.7 years). It has the same two recessions, but adds the Bank of Canada's cuts from 5.00% to

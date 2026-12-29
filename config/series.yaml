@@ -106,7 +106,7 @@ series:
     need: WTI crude oil spot price at Cushing
     provider: eia
     candidate_id: RWTC
-    resolved_id: null
+    resolved_id: RWTC
     frequency: daily
     unit: USD per barrel
     # Not 0: the EIA posts daily prices once a week, on Wednesdays, so a value can first be

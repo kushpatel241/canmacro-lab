@@ -11,6 +11,7 @@ Run on 2026-12-28. The master calendar is XIC.TO's 6490 trading days, 2001-02-22
 | goc_10y | 2001-01-02 | 2026-12-24 | 6497 | 2001-02-22 | 32 days forward-filled |
 | cpi | 1914-01-01 | 2026-11-01 | 1355 | 2001-02-28 | aligned to 311 month-ends |
 | unemployment_rate | 1976-01-01 | 2026-11-01 | 611 | 2001-02-28 | aligned to 311 month-ends |
+| wti | 1986-01-02 | 2026-12-22 | 10320 | 2001-02-22 | 1387 days forward-filled |
 | gz_spread | 1973-01-01 | 2026-11-01 | 647 | 2001-02-28 | aligned to 311 month-ends |
 | ebp | 1973-01-01 | 2026-11-01 | 647 | 2001-02-28 | aligned to 311 month-ends |
 | us_term_spread | 1990-01-02 | 2026-12-28 | 9252 | 2001-02-22 | 144 days forward-filled |

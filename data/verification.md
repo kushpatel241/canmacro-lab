@@ -35,8 +35,7 @@ Not pass/fail conditions. Values in the 2026-12-28 vintage:
 <!-- generated:anchors -->
 ## Anchors
 
-Run on 2026-12-28: 19 anchors checked, 1 failed.
-- Not retrieved: wti: EIA_API_KEY is not set. Locally, copy .env.example to .env and fill it in. On GitHub Actions, add it as a repository secret. On Streamlit Community Cloud, add it under the app's Secrets settings.
+Run on 2026-12-28: 19 anchors checked, 0 failed.
 
 | Series | Required anchor | Observed | Result |
 | --- | --- | --- | --- |
@@ -49,7 +48,7 @@ Run on 2026-12-28: 19 anchors checked, 1 failed.
 | cpi | Index values since 2003 lie between 100 and 180 | 102 to 170.4 | pass |
 | cpi (year over year, since 1992) | All-time maximum falls in 2022-06, between 8 and 8.2 | 8.13 in 2022-06 | pass |
 | unemployment_rate | All-time maximum falls in 2020-05, between 14.1 and 14.3 | 14.20 in 2020-05 | pass |
-| wti | All | not retrieved: ['wti'] | **FAIL** |
+| wti | About -$37 on 2020-04-20 | -36.98 | pass |
 | gz_spread | All-time maximum falls in 2008-11, between 7 and 8.5 | 7.84 in 2008-11 | pass |
 | gz_spread | 2020 maximum falls in 2020-03, between 3.3 and 4.3 | 3.82 in 2020-03 | pass |
 | gz_spread | Monthly from 1973-01, no missing months | 647 months, 1973-01 to 2026-11 | pass |
@@ -74,6 +73,7 @@ Run on 2026-12-28: 19 anchors checked, 1 failed.
 | goc_10y | Benchmark bond yield, 10-year: The yield on the Government of Canada 10-year benchmark bond. This series represents the prevailing market interest rate for the 10-year Government of Canada bond and is used as a reference for financial market analysis and reporting. | Percent | Business daily | 2001-01-02 | 2026-12-24 | withheld | withheld | withheld | withheld | withheld | withheld | withheld | withheld | withheld | withheld |
 | cpi | Canada;All-items (table 18100004) | 2002=100 | Monthly | 1914-01-01 | 2026-11-01 | 5.90 | 170.40 | 51.10 | 169.30 | 114.50 | 136.60 | 135.70 | 136.10 | 152.90 | 158.10 |
 | unemployment_rate | Canada;Unemployment rate;Total - Gender;15 years and over;Estimate;Seasonally adjusted (table 14100287) | Percent | Monthly | 1976-01-01 | 2026-11-01 | 4.80 | 14.20 | 8.00 | 6.40 | 6.40 | 8.50 | 13.70 | 14.20 | 4.90 | 5.40 |
+| wti | Cushing, OK WTI Spot Price FOB (Dollars per Barrel) | $/BBL | daily | 1986-01-02 | 2026-12-22 | -36.98 | 145.31 | 48.96 | 86.64 | 74.38 | 19.48 | -36.98 | none | 107.76 | 81.80 |
 | gz_spread | Gilchrist-Zakrajsek corporate credit spread (column gz_spread) | Percentage points | Monthly | 1973-01-01 | 2026-11-01 | 0.56 | 7.84 | 1.73 | 1.08 | 7.14 | 3.82 | 2.89 | 2.52 | 1.94 | 1.31 |
 | ebp | Excess bond premium (column ebp) | Percentage points | Monthly | 1973-01-01 | 2026-11-01 | -1.07 | 3.42 | 0.07 | -0.07 | 3.42 | 1.19 | 0.66 | 0.41 | 0.08 | 0.05 |
 | us_term_spread | Daily Treasury par yield curve, 10 Yr - 2 Yr | Percent | Business daily | 1990-01-02 | 2026-12-28 | -1.08 | 2.91 | 0.99 | 0.19 | 2.40 | 0.55 | 0.43 | none | 0.06 | -0.91 |
@@ -173,10 +173,8 @@ Every headline result is reported on both. A panel's window is the time covered 
 
 | Panel | Funds | Start | End | Years | Limited by | Recessions | Full cycles |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Primary | XIC, XFN, XEG, XMA | 2005-12-28 | 2026-12-23 | 21.0 | XMA.TO | 2 | 1 |
-| Secondary | XIC, XFN, XEG, XMA, XUT | 2012-01-24 | 2026-12-23 | 14.9 | XUT.TO | 1 | 0 |
-
-Not included, because it was not retrieved: wti: EIA_API_KEY is not set. Locally, copy .env.example to .env and fill it in. On GitHub Actions, add it as a repository secret. On Streamlit Community Cloud, add it under the app's Secrets settings.
+| Primary | XIC, XFN, XEG, XMA | 2005-12-28 | 2026-12-22 | 21.0 | XMA.TO | 2 | 1 |
+| Secondary | XIC, XFN, XEG, XMA, XUT | 2012-01-24 | 2026-12-22 | 14.9 | XUT.TO | 1 | 0 |
 <!-- /generated:window -->
 
 <!-- generated:policy-rate -->
