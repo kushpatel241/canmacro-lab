@@ -268,3 +268,46 @@ Written on 2026-12-29, before any monthly figure was computed.
 - A related fault was found on invented data and fixed. Rounding noise in a portfolio holding only cash could be
   read as a Sharpe ratio. Returns that vary by less than one part in a trillion now have none. The
   registered results were rerun and are identical.
+
+## 10. The live rule and its prediction
+
+Fixed on 2026-12-29, before the rule was run on any real return.
+
+- **The rule.** While the regime is Growth+ / Inflation+, hold energy (XEG) and materials (XMA) in equal
+  parts. Otherwise hold XIC. The regime is read at each month's last close and traded at the next day's
+  close. The holding period is one month and trading costs 10 basis points.
+- **Why this rule.** The live record exists to test this project's own question outside the sample. The
+  reasons come from the mechanisms in `config/sectors.yaml`, which were written first: growth raises demand
+  for commodities, and both sectors sell them. It was not chosen on backtested performance. Its backtest
+  had not been run when it was chosen. The regime results of the whole study had been seen, though, and
+  they include both sectors in this regime, so the choice is not blind.
+- **The rule cannot change once the record begins.** If it is ever changed, that is a new record with a new
+  start date, never a revision of this one.
+- **What is published before the first signal.** The full test suite on both panels, with the verdict,
+  whatever it is, in a commit of its own.
+
+### How the backtest becomes a prediction
+
+Fixed here, so that the wording cannot be fitted to the result.
+
+- **An edge is predicted** only if the rule passes all three tests on both panels.
+- **A shortfall is predicted** only if, on both panels, the 95% interval for its Sharpe ratio minus XIC's in
+  the later months lies wholly below zero.
+- **In every other case the prediction is: the live record will track XIC within noise.**
+
+### What "within noise" means
+
+- **Measure.** The value of the live portfolio divided by the value of XIC, both after costs.
+- **Range.** 95% of resampled histories of that ratio, from the primary panel's whole backtest at the next
+  day's close: 10,000 resamples, seed 42. Blocks of days are drawn, with the longest expected length that the
+  usual rule asks for among the daily gaps and their squares, because the gaps come in clusters.
+- **Centre.** When the prediction is "within noise", the average daily gap is removed first, so the range is what
+  chance alone would give. Otherwise it is kept.
+- **When it is judged.** After 252, 504 and 756 trading days, and the last of these decides. The range holds for one
+  chosen day, so a line watched every day will leave it sometimes by chance.
+- **When it is not a test.** Outside its regime the rule holds XIC and cannot differ from it. If it has held
+  energy and materials on fewer than 63 trading days by a checkpoint, the answer is "not tested",
+  not "held up".
+- **What the answer can show.** Staying inside the range means that the prediction held up. It does not prove
+  that the rule has no edge, because a small one would also stay inside. The expected time needed to
+  detect an edge as large as the backtest's is published beside it.
