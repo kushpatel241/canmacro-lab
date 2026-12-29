@@ -1,0 +1,9 @@
+id,panel,months,share,spells,first,last
+growth_up_inflation_down,primary,61,24.3028,20,2005-12,2026-10
+growth_up_inflation_up,primary,77,30.6773,19,2005-12,2026-10
+growth_down_inflation_up,primary,40,15.9363,16,2005-12,2026-10
+growth_down_inflation_down,primary,73,29.0837,20,2005-12,2026-10
+growth_up_inflation_down,secondary,45,25.2809,15,2012-01,2026-10
+growth_up_inflation_up,secondary,49,27.5281,12,2012-01,2026-10
+growth_down_inflation_up,secondary,29,16.2921,11,2012-01,2026-10
+growth_down_inflation_down,secondary,55,30.8989,14,2012-01,2026-10

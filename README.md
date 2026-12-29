@@ -6,7 +6,9 @@ conditions, and does that relationship survive honest testing?
 > **Not investment advice.** This is a research project. It covers sector ETFs only and
 > recommends nothing.
 
-**Status: Phase 2 of 8 (data layer) is complete.** Every check passes. No analysis exists yet. See [data/verification.md](data/verification.md).
+**Status: Phase 3 of 8 (regimes and events), awaiting confirmation.** The data checks are in
+[data/verification.md](data/verification.md) and the first results in
+[data/regimes_and_events.md](data/regimes_and_events.md). No strategy has been tested yet.
 
 ## What this project does not claim
 
@@ -43,6 +45,8 @@ Then check the data against its sources:
 python scripts/refresh_data.py              # archive new vintages
 python scripts/verify_series.py             # check every series and anchor
 python scripts/validate_equity_series.py    # check the price provider
+python scripts/run_study.py                 # measure sector responses, about 30 seconds
+streamlit run src/canmacro/app/main.py      # open the app, which reads the saved results
 ```
 
 ## Configuration
@@ -87,18 +91,6 @@ A third panel is possible but has not been built: financials and energy only, fr
 (25.7 years). It has the same two recessions, but adds the Bank of Canada's cuts from 5.00% to
 2.00% in 2001 and 2002, the rise to 3.25% and the return to 2.00% in 2004. That would mainly help
 the question of how sensitive financials are to interest rates.
-
-### How results will be reported
-
-These rules apply from Phase 3:
-
-- Every regime and event statistic is shown with a 95% confidence interval from a stationary
-  block bootstrap. If the interval spans zero, the result is labelled "not distinguishable from
-  zero in this sample".
-- Each regime shows its number of months in both panels, with a warning below 24, and the smallest
-  difference in monthly sector return that many months could detect.
-- Every headline result appears on both panels side by side, with a "stable across panels: yes/no"
-  column. The panels are never averaged, and disagreement is reported as a finding.
 
 ### Joined series
 
@@ -153,6 +145,46 @@ with an error; it never passes silently. The format, with an invented number, is
 {"as_of": "2026-11-30", "captured": "2026-12-28",
  "funds": {"XIC.TO": {"source_url": "https://...", "returns": {"1": 9.9}}}}
 ```
+
+## Regimes and events
+
+**Regimes.** At each month-end, a growth score and an inflation score are computed from what had
+been published by then. The sign of each gives four regimes.
+
+- Growth averages four parts: the 10-year minus 2-year Canadian yield, the 3-month change in
+  unemployment (reversed), the 6-month change in WTI in dollars, and the GZ credit spread
+  (reversed).
+- Inflation averages two parts: CPI year over year, and the 6-month change in that rate.
+- Each part is a z-score against its own history from January 2001 to that month, never the full
+  sample. All parts share that start because it is the first month in which all of them exist.
+  Using history back to 1986 where it exists would change 13% of months.
+- The first reading is December 2005, after 60 months of history. No smoothing is applied.
+
+**Events.** `config/events.yaml` defines ten. An event is dated to the first trading day on which
+it was known. Apart from rate changes, a condition must have been false for 20 trading days, or
+one monthly release, before it can count again. This stops a value hovering around its threshold
+from counting many times.
+
+**Returns.** Positions start at the close of the day the regime or event was known. Regimes are
+followed for one month, and events for 1, 3, 6 and 12. "Excess" means minus XIC.
+
+### How to read the results
+
+- Every estimate has a 95% confidence interval from a stationary block bootstrap: 10,000
+  resamples, seed 42. If the interval for the mean excess return spans zero, the result is
+  labelled "not distinguishable from zero in this sample".
+- The intervals are somewhat too narrow. In simulations with a known answer, they contained it
+  91-96% of the time, with the lowest figures where return windows overlap.
+- Fewer than five separate episodes get no interval. Minimum and maximum never do, because
+  resampling cannot estimate extremes.
+- Each regime shows its months in both panels, a warning below 24, and the smallest monthly gap
+  from XIC that it would detect 80% of the time at 95% confidence.
+- Both panels are shown side by side and never averaged. A result is unstable if the sign
+  differs, or if either estimate falls outside the other's interval. The secondary panel sits
+  inside the primary, so agreement is not independent confirmation. Wide intervals also make
+  agreement easy, so "stable" does not mean "real".
+- Many results are tested at once, and about 1 in 20 would look real by luck. The report counts
+  them.
 
 ## Which of our inputs revise
 

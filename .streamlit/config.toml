@@ -1,0 +1,6 @@
+# The charts are drawn for a light background.
+[theme]
+base = "light"
+
+[browser]
+gatherUsageStats = false

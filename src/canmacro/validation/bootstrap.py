@@ -1,1 +1,108 @@
-"""Stationary block bootstrap. Implemented in Phase 5."""
+"""Stationary block bootstrap (Politis and Romano, 1994).
+
+Blocks of random, geometrically distributed length are drawn from the series, wrapping at its
+end, so resamples keep the dependence between neighbouring months. The expected block length
+follows Politis and White (2004) with the 2009 correction by Patton, Politis and White. That
+rule was checked against the `arch` package's source, and against its exact value for an
+autoregressive series, because the papers themselves could not be downloaded.
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.typing import NDArray
+from scipy import stats
+
+Floats = NDArray[np.float64]
+CONFIDENCE = 0.95
+MIN_FOR_INTERVAL = 5
+
+
+@dataclass(frozen=True)
+class Interval:
+    low: float
+    high: float
+    standard_error: float
+
+    def spans(self, value: float) -> bool:
+        return self.low <= value <= self.high
+
+
+def optimal_block_length(x: Floats) -> float:
+    """Expected block length that minimises the error of the bootstrap variance of the mean."""
+    n = len(x)
+    centred = x - x.mean()
+    variance = float(centred @ centred) / n
+    if n < 11 or variance <= 1e-20:
+        return 1.0
+    run = max(5, int(np.log10(n)))
+    longest = min(int(np.ceil(np.sqrt(n))) + run, n - 1)
+    covariance = np.array([centred[k:] @ centred[: n - k] / n for k in range(longest + 1)])
+    small = np.abs(covariance[1:] / variance) < 2 * np.sqrt(np.log10(n) / n)
+    # The last lag that matters: every one of the next `run` autocorrelations is negligible.
+    last = next(
+        (k for k in range(len(small) - run + 1) if small[k : k + run].all()),
+        longest,
+    )
+    window = min(2 * max(last, 1), longest)
+    lags = np.arange(1, window + 1)
+    taper = np.minimum(1.0, 2 * (1 - lags / window))
+    weighted = taper * covariance[1 : window + 1]
+    long_run = variance + 2 * weighted.sum()
+    if long_run <= 0:
+        return 1.0
+    slope = 2 * (lags * weighted).sum()
+    best = float((slope**2 / long_run**2 * n) ** (1 / 3))
+    return float(np.clip(best, 1.0, np.ceil(min(3 * np.sqrt(n), n / 3))))
+
+
+def stationary_indices(
+    n: int, block_length: float, resamples: int, rng: np.random.Generator
+) -> NDArray[np.int64]:
+    """Row positions for each resample, shape (resamples, n)."""
+    if n < 1 or block_length < 1:
+        raise ValueError("need at least one row and a block length of at least 1")
+    starts = rng.integers(0, n, size=(resamples, n))
+    fresh = rng.random((resamples, n)) < 1 / block_length
+    fresh[:, 0] = True
+    position = np.arange(n)
+    block_start = np.maximum.accumulate(np.where(fresh, position, 0), axis=1)
+    picked: NDArray[np.int64] = np.take_along_axis(starts, block_start, axis=1)
+    rows: NDArray[np.int64] = (picked + position - block_start) % n
+    return rows
+
+
+def resample_counts(
+    n: int, block_length: float, resamples: int, rng: np.random.Generator
+) -> Floats:
+    """How often each row appears in each resample, shape (resamples, n)."""
+    picked = stationary_indices(n, block_length, resamples, rng)
+    offsets = np.arange(resamples)[:, None] * n
+    counts = np.bincount((picked + offsets).ravel(), minlength=resamples * n)
+    return counts.reshape(resamples, n).astype(np.float64)
+
+
+def weighted_median(values: Floats, weights: Floats) -> Floats:
+    """Median of `values` for each row of integer `weights`, NaN where a row is empty."""
+    order = np.argsort(values)
+    ranked, cumulative = values[order], weights[:, order].cumsum(axis=1)
+    total = cumulative[:, -1]
+    lower = (cumulative >= np.floor((total + 1) / 2)[:, None]).argmax(axis=1)
+    upper = (cumulative >= np.floor(total / 2 + 1)[:, None]).argmax(axis=1)
+    middle: Floats = (ranked[lower] + ranked[upper]) / 2
+    return np.where(total > 0, middle, np.nan)
+
+
+def interval(draws: Floats, independent: int) -> Interval | None:
+    """95% percentile interval, widened for small samples, or None if there are too few.
+
+    Plain percentile intervals are too narrow in small samples. Following Hesterberg (2015),
+    the percentiles are moved out to match a t interval on `independent` observations.
+    """
+    if independent < MIN_FOR_INTERVAL:
+        return None
+    usable = draws[np.isfinite(draws)]
+    t = stats.t.ppf((1 + CONFIDENCE) / 2, independent - 1)
+    tail = float(stats.norm.cdf(-np.sqrt(independent / (independent - 1)) * t))
+    low, high = np.quantile(usable, [tail, 1 - tail])
+    return Interval(float(low), float(high), float(usable.std(ddof=1)))

@@ -99,6 +99,8 @@ class RegimeFlags(Strict):
 
 class RegimeConfig(Strict):
     zscore_window: Literal["expanding"]
+    zscore_start: dt.date
+    zscore_min_months: int = Field(ge=24)
     min_dwell_months: int = Field(ge=1)
     min_observations_warning: int = Field(gt=0)
     composites: Composites
@@ -151,6 +153,7 @@ class Event(Strict):
 class EventConfig(Strict):
     derived: dict[str, str]
     horizons_months: list[int]
+    rearm_trading_days: int = Field(ge=1)
     events: list[Event]
 
 

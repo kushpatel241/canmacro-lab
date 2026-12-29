@@ -1,0 +1,16 @@
+{
+  "data_as_of": "2026-12-24",
+  "computed": "2026-12-28",
+  "seed": 42,
+  "resamples": 10000,
+  "input_hash": "e2203d62c91c",
+  "transitions_per_year": {
+    "primary": 3.59,
+    "secondary": 3.51
+  },
+  "current": {
+    "month": "2026-11",
+    "regime": "growth_down_inflation_up",
+    "curve_inverted": false
+  }
+}

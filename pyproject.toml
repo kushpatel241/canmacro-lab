@@ -52,5 +52,5 @@ mypy_path = "src"
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["plotly.*", "yfinance.*"]
+module = ["plotly.*", "scipy.*", "yfinance.*"]
 ignore_missing_imports = true

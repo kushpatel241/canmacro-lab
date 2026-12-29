@@ -1,0 +1,331 @@
+id,date,regime
+boc_hike,2002-04-16,before the first regime
+boc_hike,2002-06-04,before the first regime
+boc_hike,2002-07-16,before the first regime
+boc_hike,2003-03-04,before the first regime
+boc_hike,2003-04-15,before the first regime
+boc_hike,2004-09-08,before the first regime
+boc_hike,2004-10-19,before the first regime
+boc_hike,2005-09-07,before the first regime
+boc_hike,2005-10-18,before the first regime
+boc_hike,2005-12-06,before the first regime
+boc_hike,2006-01-24,growth_down_inflation_down
+boc_hike,2006-03-07,growth_down_inflation_up
+boc_hike,2006-04-25,growth_down_inflation_down
+boc_hike,2006-05-24,growth_up_inflation_down
+boc_hike,2007-07-10,growth_up_inflation_up
+boc_hike,2010-06-01,growth_up_inflation_up
+boc_hike,2010-07-20,growth_up_inflation_down
+boc_hike,2010-09-08,growth_up_inflation_down
+boc_hike,2017-07-12,growth_down_inflation_down
+boc_hike,2017-09-06,growth_up_inflation_down
+boc_hike,2018-01-17,growth_up_inflation_down
+boc_hike,2018-07-11,growth_up_inflation_up
+boc_hike,2018-10-24,growth_down_inflation_up
+boc_hike,2022-03-03,growth_up_inflation_up
+boc_hike,2022-04-14,growth_up_inflation_up
+boc_hike,2022-06-02,growth_up_inflation_up
+boc_hike,2022-07-14,growth_up_inflation_up
+boc_hike,2022-09-08,growth_down_inflation_up
+boc_hike,2022-10-27,growth_down_inflation_up
+boc_hike,2022-12-08,growth_down_inflation_up
+boc_hike,2023-01-26,growth_down_inflation_up
+boc_hike,2023-06-08,growth_down_inflation_down
+boc_hike,2023-07-13,growth_down_inflation_down
+boc_hike,2026-10-29,growth_up_inflation_up
+boc_hike,2026-12-10,growth_down_inflation_up
+boc_cut,2001-03-06,before the first regime
+boc_cut,2001-04-17,before the first regime
+boc_cut,2001-05-29,before the first regime
+boc_cut,2001-07-17,before the first regime
+boc_cut,2001-08-28,before the first regime
+boc_cut,2001-09-17,before the first regime
+boc_cut,2001-10-23,before the first regime
+boc_cut,2001-11-27,before the first regime
+boc_cut,2002-01-15,before the first regime
+boc_cut,2003-07-15,before the first regime
+boc_cut,2003-09-03,before the first regime
+boc_cut,2004-01-20,before the first regime
+boc_cut,2004-03-02,before the first regime
+boc_cut,2004-04-13,before the first regime
+boc_cut,2007-12-04,growth_up_inflation_up
+boc_cut,2008-01-22,growth_up_inflation_up
+boc_cut,2008-03-04,growth_up_inflation_up
+boc_cut,2008-04-22,growth_down_inflation_down
+boc_cut,2008-10-08,growth_down_inflation_up
+boc_cut,2008-10-21,growth_down_inflation_up
+boc_cut,2008-12-09,growth_down_inflation_up
+boc_cut,2009-01-20,growth_down_inflation_down
+boc_cut,2009-03-03,growth_down_inflation_down
+boc_cut,2009-04-21,growth_down_inflation_down
+boc_cut,2015-01-21,growth_down_inflation_down
+boc_cut,2015-07-15,growth_up_inflation_down
+boc_cut,2020-03-04,growth_down_inflation_up
+boc_cut,2020-03-16,growth_down_inflation_up
+boc_cut,2020-03-27,growth_down_inflation_up
+boc_cut,2024-06-06,growth_down_inflation_down
+boc_cut,2024-07-25,growth_down_inflation_down
+boc_cut,2024-09-05,growth_down_inflation_down
+boc_cut,2024-10-24,growth_down_inflation_down
+boc_cut,2024-12-12,growth_down_inflation_down
+boc_cut,2025-01-30,growth_down_inflation_down
+boc_cut,2025-03-13,growth_up_inflation_down
+boc_cut,2025-09-18,growth_up_inflation_down
+boc_cut,2025-10-30,growth_up_inflation_down
+curve_inverts,2007-05-03,growth_down_inflation_up
+curve_inverts,2019-06-28,growth_up_inflation_down
+curve_inverts,2022-07-11,growth_up_inflation_up
+curve_resteepens,2007-08-13,growth_up_inflation_up
+curve_resteepens,2019-11-12,growth_down_inflation_down
+curve_resteepens,2019-12-31,growth_down_inflation_up
+curve_resteepens,2020-03-04,growth_down_inflation_up
+curve_resteepens,2024-09-19,growth_down_inflation_down
+oil_surge,2001-05-09,before the first regime
+oil_surge,2001-08-24,before the first regime
+oil_surge,2002-01-03,before the first regime
+oil_surge,2002-02-19,before the first regime
+oil_surge,2002-05-17,before the first regime
+oil_surge,2002-07-18,before the first regime
+oil_surge,2002-08-28,before the first regime
+oil_surge,2002-12-20,before the first regime
+oil_surge,2003-04-29,before the first regime
+oil_surge,2003-06-03,before the first regime
+oil_surge,2003-10-20,before the first regime
+oil_surge,2004-01-02,before the first regime
+oil_surge,2004-03-04,before the first regime
+oil_surge,2004-05-11,before the first regime
+oil_surge,2004-07-22,before the first regime
+oil_surge,2004-10-01,before the first regime
+oil_surge,2005-01-20,before the first regime
+oil_surge,2005-06-21,before the first regime
+oil_surge,2005-08-22,before the first regime
+oil_surge,2006-01-25,growth_down_inflation_down
+oil_surge,2006-04-13,growth_down_inflation_down
+oil_surge,2006-07-21,growth_up_inflation_up
+oil_surge,2006-12-22,growth_down_inflation_down
+oil_surge,2007-02-16,growth_down_inflation_down
+oil_surge,2007-04-23,growth_down_inflation_down
+oil_surge,2007-07-09,growth_up_inflation_up
+oil_surge,2007-09-20,growth_up_inflation_up
+oil_surge,2008-01-10,growth_up_inflation_up
+oil_surge,2008-02-27,growth_down_inflation_up
+oil_surge,2008-04-24,growth_down_inflation_down
+oil_surge,2009-01-14,growth_down_inflation_down
+oil_surge,2009-03-12,growth_down_inflation_down
+oil_surge,2009-08-12,growth_up_inflation_down
+oil_surge,2009-10-27,growth_up_inflation_down
+oil_surge,2010-01-14,growth_up_inflation_down
+oil_surge,2010-03-15,growth_up_inflation_up
+oil_surge,2010-06-23,growth_up_inflation_up
+oil_surge,2010-08-10,growth_up_inflation_down
+oil_surge,2010-10-13,growth_down_inflation_down
+oil_surge,2010-12-23,growth_up_inflation_up
+oil_surge,2011-03-03,growth_up_inflation_up
+oil_surge,2011-09-15,growth_up_inflation_up
+oil_surge,2011-11-01,growth_down_inflation_up
+oil_surge,2012-03-09,growth_down_inflation_down
+oil_surge,2012-07-27,growth_down_inflation_down
+oil_surge,2013-01-18,growth_down_inflation_down
+oil_surge,2013-07-18,growth_up_inflation_down
+oil_surge,2015-02-11,growth_down_inflation_down
+oil_surge,2015-04-21,growth_down_inflation_down
+oil_surge,2015-09-24,growth_down_inflation_down
+oil_surge,2016-02-26,growth_down_inflation_down
+oil_surge,2016-08-29,growth_up_inflation_down
+oil_surge,2016-12-09,growth_up_inflation_down
+oil_surge,2017-04-18,growth_up_inflation_up
+oil_surge,2017-07-28,growth_down_inflation_down
+oil_surge,2017-10-03,growth_up_inflation_down
+oil_surge,2017-11-13,growth_up_inflation_down
+oil_surge,2018-01-16,growth_up_inflation_down
+oil_surge,2018-04-19,growth_up_inflation_up
+oil_surge,2018-07-04,growth_up_inflation_up
+oil_surge,2018-10-17,growth_down_inflation_up
+oil_surge,2019-01-28,growth_down_inflation_down
+oil_surge,2019-04-10,growth_down_inflation_down
+oil_surge,2019-07-09,growth_up_inflation_down
+oil_surge,2019-09-13,growth_down_inflation_up
+oil_surge,2019-12-27,growth_down_inflation_down
+oil_surge,2020-05-20,growth_down_inflation_down
+oil_surge,2020-12-01,growth_up_inflation_down
+oil_surge,2021-05-12,growth_up_inflation_up
+oil_surge,2021-06-21,growth_up_inflation_up
+oil_surge,2021-09-24,growth_up_inflation_up
+oil_surge,2022-01-10,growth_up_inflation_up
+oil_surge,2022-10-17,growth_down_inflation_up
+oil_surge,2023-04-20,growth_down_inflation_up
+oil_surge,2023-07-19,growth_down_inflation_down
+oil_surge,2023-09-22,growth_down_inflation_down
+oil_surge,2024-02-07,growth_down_inflation_up
+oil_surge,2024-04-16,growth_down_inflation_up
+oil_surge,2024-07-10,growth_down_inflation_down
+oil_surge,2024-10-15,growth_down_inflation_down
+oil_surge,2025-01-20,growth_down_inflation_down
+oil_surge,2025-06-23,growth_up_inflation_down
+oil_surge,2026-02-06,growth_up_inflation_up
+oil_surge,2026-05-21,growth_up_inflation_up
+oil_surge,2026-07-30,growth_up_inflation_up
+oil_slump,2001-03-22,before the first regime
+oil_slump,2001-07-05,before the first regime
+oil_slump,2001-10-02,before the first regime
+oil_slump,2002-01-31,before the first regime
+oil_slump,2002-06-14,before the first regime
+oil_slump,2002-11-04,before the first regime
+oil_slump,2003-03-26,before the first regime
+oil_slump,2003-09-15,before the first regime
+oil_slump,2004-06-24,before the first regime
+oil_slump,2004-11-17,before the first regime
+oil_slump,2005-04-25,before the first regime
+oil_slump,2005-11-22,before the first regime
+oil_slump,2006-02-22,growth_up_inflation_up
+oil_slump,2006-09-13,growth_up_inflation_down
+oil_slump,2007-01-12,growth_down_inflation_down
+oil_slump,2008-08-01,growth_up_inflation_up
+oil_slump,2009-04-28,growth_down_inflation_down
+oil_slump,2009-07-16,growth_up_inflation_down
+oil_slump,2009-12-17,growth_up_inflation_down
+oil_slump,2010-02-12,growth_up_inflation_down
+oil_slump,2010-05-17,growth_up_inflation_up
+oil_slump,2010-09-08,growth_up_inflation_down
+oil_slump,2011-05-16,growth_up_inflation_up
+oil_slump,2011-08-12,growth_up_inflation_up
+oil_slump,2011-10-11,growth_down_inflation_up
+oil_slump,2012-05-24,growth_up_inflation_down
+oil_slump,2014-08-27,growth_up_inflation_up
+oil_slump,2014-10-22,growth_up_inflation_up
+oil_slump,2015-03-23,growth_down_inflation_down
+oil_slump,2015-07-14,growth_up_inflation_down
+oil_slump,2015-11-16,growth_down_inflation_down
+oil_slump,2016-07-15,growth_up_inflation_down
+oil_slump,2016-09-26,growth_up_inflation_down
+oil_slump,2016-11-11,growth_up_inflation_down
+oil_slump,2017-03-22,growth_up_inflation_down
+oil_slump,2017-05-12,growth_up_inflation_up
+oil_slump,2017-06-26,growth_up_inflation_down
+oil_slump,2018-11-06,growth_up_inflation_up
+oil_slump,2019-05-31,growth_down_inflation_down
+oil_slump,2019-08-15,growth_down_inflation_up
+oil_slump,2019-10-23,growth_down_inflation_up
+oil_slump,2020-01-31,growth_down_inflation_up
+oil_slump,2020-09-16,growth_up_inflation_down
+oil_slump,2020-11-06,growth_up_inflation_down
+oil_slump,2021-04-13,growth_up_inflation_up
+oil_slump,2021-08-17,growth_up_inflation_up
+oil_slump,2021-12-07,growth_up_inflation_up
+oil_slump,2022-04-11,growth_up_inflation_up
+oil_slump,2022-07-13,growth_up_inflation_up
+oil_slump,2022-12-01,growth_down_inflation_up
+oil_slump,2023-03-23,growth_down_inflation_up
+oil_slump,2023-05-10,growth_down_inflation_up
+oil_slump,2023-11-03,growth_down_inflation_up
+oil_slump,2024-08-07,growth_down_inflation_down
+oil_slump,2024-09-16,growth_down_inflation_down
+oil_slump,2025-02-21,growth_up_inflation_down
+oil_slump,2025-05-07,growth_up_inflation_up
+oil_slump,2025-07-24,growth_up_inflation_down
+oil_slump,2026-04-27,growth_up_inflation_down
+oil_slump,2026-06-04,growth_up_inflation_up
+oil_slump,2026-11-20,growth_up_inflation_up
+cad_weakens,2002-07-23,before the first regime
+cad_weakens,2003-07-15,before the first regime
+cad_weakens,2004-01-29,before the first regime
+cad_weakens,2004-04-27,before the first regime
+cad_weakens,2004-12-14,before the first regime
+cad_weakens,2005-02-07,before the first regime
+cad_weakens,2005-04-14,before the first regime
+cad_weakens,2006-03-29,growth_down_inflation_up
+cad_weakens,2006-07-11,growth_up_inflation_up
+cad_weakens,2007-08-16,growth_up_inflation_up
+cad_weakens,2007-11-26,growth_up_inflation_up
+cad_weakens,2008-01-23,growth_up_inflation_up
+cad_weakens,2008-03-26,growth_up_inflation_up
+cad_weakens,2008-06-18,growth_up_inflation_down
+cad_weakens,2008-08-07,growth_up_inflation_up
+cad_weakens,2008-10-06,growth_down_inflation_up
+cad_weakens,2009-01-19,growth_down_inflation_down
+cad_weakens,2009-06-23,growth_down_inflation_down
+cad_weakens,2009-09-01,growth_up_inflation_down
+cad_weakens,2010-02-04,growth_up_inflation_down
+cad_weakens,2010-05-06,growth_up_inflation_up
+cad_weakens,2010-07-19,growth_up_inflation_down
+cad_weakens,2010-08-31,growth_up_inflation_down
+cad_weakens,2011-08-11,growth_up_inflation_up
+cad_weakens,2011-11-21,growth_down_inflation_up
+cad_weakens,2012-05-18,growth_up_inflation_down
+cad_weakens,2013-03-04,growth_up_inflation_down
+cad_weakens,2013-07-05,growth_up_inflation_down
+cad_weakens,2014-01-15,growth_up_inflation_down
+cad_weakens,2014-08-08,growth_up_inflation_up
+cad_weakens,2014-10-03,growth_up_inflation_up
+cad_weakens,2014-12-19,growth_down_inflation_up
+cad_weakens,2015-05-27,growth_down_inflation_down
+cad_weakens,2015-11-12,growth_down_inflation_down
+cad_weakens,2015-12-15,growth_down_inflation_down
+cad_weakens,2016-05-19,growth_down_inflation_down
+cad_weakens,2016-07-11,growth_up_inflation_down
+cad_weakens,2016-09-16,growth_up_inflation_down
+cad_weakens,2016-11-14,growth_up_inflation_down
+cad_weakens,2017-03-14,growth_up_inflation_down
+cad_weakens,2017-05-11,growth_up_inflation_up
+cad_weakens,2017-10-05,growth_up_inflation_down
+cad_weakens,2018-02-27,growth_up_inflation_up
+cad_weakens,2018-06-19,growth_up_inflation_up
+cad_weakens,2020-03-10,growth_down_inflation_up
+cad_weakens,2021-07-06,growth_up_inflation_up
+cad_weakens,2021-11-26,growth_up_inflation_up
+cad_weakens,2022-05-02,growth_up_inflation_up
+cad_weakens,2022-07-05,growth_up_inflation_up
+cad_weakens,2022-09-21,growth_down_inflation_up
+cad_weakens,2023-03-15,growth_down_inflation_up
+cad_weakens,2023-08-25,growth_down_inflation_down
+cad_weakens,2024-10-29,growth_down_inflation_down
+cad_weakens,2026-10-02,growth_up_inflation_up
+cpi_above_3,2001-05-30,before the first regime
+cpi_above_3,2002-12-02,before the first regime
+cpi_above_3,2005-10-31,before the first regime
+cpi_above_3,2008-07-30,growth_up_inflation_down
+cpi_above_3,2011-05-02,growth_up_inflation_up
+cpi_above_3,2011-09-30,growth_down_inflation_up
+cpi_above_3,2021-05-31,growth_up_inflation_up
+cpi_above_3,2023-08-30,growth_down_inflation_down
+cpi_above_3,2026-06-30,growth_up_inflation_up
+cpi_above_3,2026-08-31,growth_up_inflation_up
+cpi_below_2,2001-11-30,before the first regime
+cpi_below_2,2003-09-30,before the first regime
+cpi_below_2,2003-12-01,before the first regime
+cpi_below_2,2004-03-01,before the first regime
+cpi_below_2,2004-09-30,before the first regime
+cpi_below_2,2005-03-02,before the first regime
+cpi_below_2,2005-06-30,before the first regime
+cpi_below_2,2005-12-30,growth_down_inflation_down
+cpi_below_2,2006-10-30,growth_down_inflation_down
+cpi_below_2,2007-10-01,growth_up_inflation_up
+cpi_below_2,2008-03-31,growth_down_inflation_down
+cpi_below_2,2008-12-30,growth_down_inflation_up
+cpi_below_2,2010-12-30,growth_up_inflation_up
+cpi_below_2,2012-04-30,growth_up_inflation_down
+cpi_below_2,2012-07-03,growth_down_inflation_down
+cpi_below_2,2014-12-30,growth_down_inflation_up
+cpi_below_2,2016-03-30,growth_down_inflation_up
+cpi_below_2,2017-05-01,growth_up_inflation_up
+cpi_below_2,2018-01-30,growth_up_inflation_down
+cpi_below_2,2018-12-31,growth_down_inflation_down
+cpi_below_2,2019-09-30,growth_down_inflation_up
+cpi_below_2,2020-04-30,growth_down_inflation_down
+cpi_below_2,2024-09-30,growth_down_inflation_down
+cpi_below_2,2024-12-30,growth_down_inflation_down
+cpi_below_2,2025-05-30,growth_up_inflation_down
+cpi_below_2,2026-03-30,growth_up_inflation_up
+gz_spread_widens,2001-10-22,before the first regime
+gz_spread_widens,2002-07-22,before the first regime
+gz_spread_widens,2005-04-20,before the first regime
+gz_spread_widens,2007-08-20,growth_up_inflation_up
+gz_spread_widens,2007-12-20,growth_up_inflation_up
+gz_spread_widens,2008-08-20,growth_up_inflation_up
+gz_spread_widens,2010-07-20,growth_up_inflation_down
+gz_spread_widens,2011-09-20,growth_up_inflation_up
+gz_spread_widens,2015-10-20,growth_down_inflation_down
+gz_spread_widens,2016-02-22,growth_down_inflation_down
+gz_spread_widens,2019-01-21,growth_down_inflation_down
+gz_spread_widens,2020-04-20,growth_down_inflation_up
+gz_spread_widens,2022-07-20,growth_up_inflation_up

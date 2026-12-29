@@ -1,6 +1,10 @@
 # 2x2 growth/inflation framework (section 5). Each component is z-scored on an EXPANDING
 # window and multiplied by `sign`; components are averaged with equal weight.
 zscore_window: expanding
+# Every component is measured from the same month, the first in which all of them exist.
+# Otherwise CPI would be judged against 1914 onward and bond yields against 2001 onward.
+zscore_start: 2001-01-31
+zscore_min_months: 60  # no regime is assigned before this much history exists
 min_dwell_months: 1  # 1 = no smoothing. Any other value is a tested trial (A6, A10).
 min_observations_warning: 24
 composites:
