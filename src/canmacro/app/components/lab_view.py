@@ -28,6 +28,11 @@ WHY = (
     "A strategy is only validated once a script has registered it and rerun it. Until then the "
     "answer can only be *fails* or *not validated*."
 )
+SESSION_RULE = (
+    "**Rule used below: session strategy.** Two tests decide, the bootstrap and PBO. The Deflated "
+    "Sharpe is a diagnostic, because its trial count is borrowed. The answer can only be *fails* "
+    "or *not validated*. A registered strategy is judged by all three tests."
+)
 BUILD_NOTE = (
     "Signals are read at the last close of each month and traded at the next day's close. The "
     "portfolio rebalances once a month and drifts in between. Cash earns the Bank of Canada "
@@ -87,6 +92,7 @@ def verdict_box(
     pbo = "n/a" if pd.isna(test["pbo"]) else f"{test['pbo']:.2f}"
     answer = lab.session_verdict(test, marks)
     text = (
+        "*Session strategy: two tests decide, and the Deflated Sharpe does not.*\n\n"
         f"In-sample Sharpe {test['in_sample_sharpe']:.2f} → out-of-sample "
         f"{test['out_of_sample_gross']:.2f}. After {bps:.0f}bp costs: "
         f"{test['out_of_sample_net']:.2f}. XIC had {test['benchmark_in_sample']:.2f} and "

@@ -6,11 +6,11 @@ import pandas as pd
 import streamlit as st
 from pydantic import ValidationError
 
-from canmacro.app.components import charts, display, lab_view, market, session
+from canmacro.app.components import charts, display, lab_view, session
 from canmacro.backtest.strategy import Strategy
 from canmacro.config import Config
 from canmacro.data import DataError
-from canmacro.validation import assessment, deflated_sharpe, lab, registry
+from canmacro.validation import assessment, deflated_sharpe, lab, market, registry
 
 CURRENT = "lab_strategy"
 AGAINST: tuple[registry.Against, ...] = ("benchmark", "cash")
@@ -25,29 +25,9 @@ def evaluate(
     return lab.evaluate(strategy, panel, _config, _data.signals, _data.policy_rate, resamples)
 
 
-@st.fragment(run_every=2)
-def _wait() -> None:
-    if market.job().done():
-        st.rerun()
-    st.info("Loading prices. This takes a few seconds after a cold start.")
-
-
-def _prices() -> market.Market | None:
-    """The market data, or None with an explanation. Never waits for the network."""
-    job = market.job()
-    if not job.done():
-        _wait()
-        return None
-    if error := job.exception():
-        st.error(
-            f"Prices could not be loaded, so nothing can be tested now: {error} "
-            "The registered example in the other tab still works."
-        )
-        if st.button("Try again"):
-            market.job.clear()
-            st.rerun()
-        return None
-    return job.result()
+@st.cache_data(ttl=3600, show_spinner=False)
+def _series() -> market.Market:
+    return market.load()
 
 
 def _trigger(config: Config, sectors: int) -> dict[str, Any]:
@@ -202,8 +182,13 @@ def _diagnostics(
 
 def show(config: Config, costs: dict[str, float], periods: pd.DataFrame) -> None:
     st.markdown(lab_view.WHY)
-    data = _prices()
-    if data is None:
+    try:
+        data = _series()
+    except DataError as error:
+        st.info(
+            f"**Strategies cannot be tested here:** {error}. The app never downloads data itself. "
+            "The registered example in the other tab still works."
+        )
         return
     fresh = _form(config)
     if fresh is not None:
@@ -242,6 +227,7 @@ def show(config: Config, costs: dict[str, float], periods: pd.DataFrame) -> None
     if not results:
         return
 
+    st.info(lab_view.SESSION_RULE)
     boxes, beside = st.columns([3, 2])
     beside.info(display.selection_note(periods))
     details = {}

@@ -10,7 +10,9 @@ DSR vs benchmark was added after those results were seen (section 6).
 
 Hold XIC when its total-return price is above its own moving average at the month-end close, otherwise hold cash. The lookback is chosen once a year from 30 candidates, using only the past. This rule was picked because it is simple, to exercise the tests. It is not a recommendation.
 
-**Primary panel, 2011-01-04 to 2026-12-24.** In-sample Sharpe 0.70 → out-of-sample 0.80. After 10bp costs: 0.76. PBO = 0.21. DSR vs benchmark = 0.12 (DSR vs cash = 0.97, not counted). **Verdict: this strategy fails 3 of 3 tests, so it is not shown to work.**
+**Primary panel, 2011-01-04 to 2026-12-24.** *Registered strategy: all three tests decide. N = 120 is its own registered count.*
+
+In-sample Sharpe 0.70 → out-of-sample 0.80. After 10bp costs: 0.76. PBO = 0.21. DSR vs benchmark = 0.12 (DSR vs cash = 0.97, not counted). **Verdict: this strategy fails 3 of 3 tests, so it is not shown to work.**
 
 XIC bought and held had 0.31 in-sample and 0.58 out-of-sample, so the strategy's lead went from +0.39 to +0.18 after costs.
 
@@ -18,7 +20,9 @@ XIC bought and held had 0.31 in-sample and 0.58 out-of-sample, so the strategy's
 - Fails: the best past setting too often fell in the bottom half afterwards (PBO = 0.21; below 0.05 is needed).
 - Fails: after 120 trials, luck could explain its best return above XIC's (DSR vs benchmark = 0.12; above 0.95 is needed).
 
-**Secondary panel, 2017-02-01 to 2026-12-24.** In-sample Sharpe 0.99 → out-of-sample 0.75. After 10bp costs: 0.71. PBO = 0.25. DSR vs benchmark = 0.07 (DSR vs cash = 0.99, not counted). **Verdict: this strategy fails 3 of 3 tests, so it is not shown to work.**
+**Secondary panel, 2017-02-01 to 2026-12-24.** *Registered strategy: all three tests decide. N = 120 is its own registered count.*
+
+In-sample Sharpe 0.99 → out-of-sample 0.75. After 10bp costs: 0.71. PBO = 0.25. DSR vs benchmark = 0.07 (DSR vs cash = 0.99, not counted). **Verdict: this strategy fails 3 of 3 tests, so it is not shown to work.**
 
 XIC bought and held had 0.56 in-sample and 0.69 out-of-sample, so the strategy's lead went from +0.43 to +0.03 after costs.
 

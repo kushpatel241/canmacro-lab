@@ -399,7 +399,11 @@ def verdict_box(test: pd.Series, marks: ValidationConfig, bps: float) -> str:
         f"{test['out_of_sample_net'] - test['benchmark_out_of_sample']:+.2f} after costs."
     )
     failed = [f"- Fails: {reason}." for reason in assessment.failures(test, marks)]
-    return "\n\n".join([summary, market, "\n".join(failed)]).strip()
+    rule = (
+        f"*Registered strategy: all three tests decide. N = {test['benchmark_trials']} is its own "
+        "registered count.*"
+    )
+    return "\n\n".join([rule, summary, market, "\n".join(failed)]).strip()
 
 
 def _span(row: pd.Series, name: str, value: str, form: str) -> str:
@@ -553,6 +557,11 @@ def periods_note(found: pd.DataFrame, panel: str) -> str:
     return text
 
 
+REGISTERED_RULE = (
+    "**Rule used below: registered strategy.** All three tests decide: the bootstrap, PBO and the "
+    "Deflated Sharpe against XIC. The Deflated Sharpe counts here because its trial count is this "
+    "strategy family's own, read from the committed registry. For a session strategy it does not."
+)
 SELECTION_TITLE = "Picking the best past setting looked better than it was"
 
 

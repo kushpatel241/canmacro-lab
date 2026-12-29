@@ -4,7 +4,8 @@
 
 The file comes from the Strategy Lab page and holds every strategy tried in a session. All of them
 are added to data/trials.parquet for good before any is judged, so the count cannot leave out the
-attempts that failed. This is the only place where such a strategy can get a verdict.
+attempts that failed. This is the only place where such a strategy can get a verdict, and all three
+tests decide it: the bootstrap, PBO and the Deflated Sharpe Ratio against the benchmark.
 """
 
 import argparse
@@ -17,12 +18,13 @@ from datetime import date
 from pathlib import Path
 
 import pandas as pd
+from export_lab_series import fetch
 
-from canmacro.app.components import display, lab_view, market
+from canmacro.app.components import display, lab_view
 from canmacro.backtest.strategy import Strategy
-from canmacro.config import ROOT, Config, load_config, load_local_env
+from canmacro.config import ROOT, Config, load_config
 from canmacro.data.report import table, write_section
-from canmacro.validation import assessment, deflated_sharpe, lab, registry
+from canmacro.validation import assessment, deflated_sharpe, lab, market, registry
 
 REPORT = ROOT / "data" / "lab_strategies.md"
 
@@ -116,8 +118,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("file", type=Path, help="strategies.json from the Strategy Lab page")
     chosen = parser.parse_args(arguments)
-    load_local_env()
-    config, data = load_config(), market.load()
+    config, data = load_config(), fetch()
     for strategy, rows in judge(read(chosen.file), config, data, registry.PATH):
         key = hashlib.sha256(strategy.model_dump_json().encode()).hexdigest()[:12]
         write_section(REPORT, key, report(strategy, rows, config, data))

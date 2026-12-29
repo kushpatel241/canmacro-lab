@@ -1,6 +1,9 @@
 """Strategies built in the app. Every price here is invented."""
 
 import json
+import subprocess
+import sys
+from dataclasses import replace
 from itertools import pairwise, product
 from pathlib import Path
 
@@ -11,7 +14,7 @@ import register_strategies
 from streamlit.testing.v1 import AppTest
 from synthetic import CONFIG
 
-from canmacro.app.components import charts, lab_view, market, session
+from canmacro.app.components import builder, charts, lab_view, session
 from canmacro.backtest import strategy as design
 from canmacro.backtest.portfolio import CASH, check_weights
 from canmacro.backtest.strategy import Signals, Strategy
@@ -19,9 +22,18 @@ from canmacro.config import ROOT
 from canmacro.data import DataError
 from canmacro.features import study
 from canmacro.features.regimes import complete_month_ends
-from canmacro.validation import bootstrap, deflated_sharpe, lab, metrics, registry
+from canmacro.validation import (
+    assessment,
+    bootstrap,
+    deflated_sharpe,
+    lab,
+    market,
+    metrics,
+    registry,
+)
 
-PAGE = ROOT / "src" / "canmacro" / "app" / "pages" / "3_strategy_lab.py"
+APP = ROOT / "src" / "canmacro" / "app"
+PAGE = APP / "pages" / "3_strategy_lab.py"
 BANKS, OIL, MINES, POWER = "XFN.TO", "XEG.TO", "XMA.TO", "XUT.TO"
 THREE = (BANKS, OIL, MINES)
 RSI_DAYS = CONFIG.validation.lab.rsi_days
@@ -298,8 +310,7 @@ def test_testing_more_can_only_raise_the_bar() -> None:
 
 def _open(monkeypatch: pytest.MonkeyPatch, data: market.Market) -> AppTest:
     monkeypatch.setattr(market, "load", lambda: data)
-    market.job.clear()
-    market.job().result(timeout=10)
+    builder._series.clear()
     return AppTest.from_file(str(PAGE), default_timeout=120).run()
 
 
@@ -318,6 +329,12 @@ def test_page_builds_tests_and_counts_a_strategy(
     mine = [b for b in boxes if "diagnostic only" in b]
     assert len(mine) == 2
     assert all("Verdict: fails" in b or "Verdict: not validated" in b for b in mine)
+    assert all("Session strategy: two tests decide" in b for b in mine)
+    others = [b for b in boxes if b not in mine]
+    assert len(others) == 2
+    assert all("Registered strategy: all three tests decide" in b for b in others)
+    rules = [i.value for i in app.info if "Rule used below" in i.value]
+    assert ["session" in rules[0], "registered strategy.**" in rules[1]] == [True, True]
     assert any("borrowed from a different strategy family" in m.value for m in app.markdown)
     assert any("Read the two comparisons with XIC together" in m.value for m in app.markdown)
     assert any("looked better than it was" in i.value for i in app.info)
@@ -368,12 +385,91 @@ def test_every_kind_of_trigger_can_be_tested(
     assert any("diagnostic only" in e.value for e in [*app.error, *app.warning])
 
 
-def test_page_survives_a_failed_price_load(monkeypatch: pytest.MonkeyPatch) -> None:
-    market.job().exception(timeout=10)
+def test_page_explains_when_the_return_series_is_not_included(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    with pytest.raises(DataError, match="does not include the daily return series"):
+        market.load(tmp_path)
+
+    def absent() -> market.Market:
+        raise DataError("this copy of the project does not include the daily return series")
+
+    monkeypatch.setattr(market, "load", absent)
+    builder._series.clear()
     app = AppTest.from_file(str(PAGE), default_timeout=120).run()
     assert not app.exception
-    assert any("Prices could not be loaded" in e.value for e in app.error)
+    assert any("Strategies cannot be tested here" in i.value for i in app.info)
+    assert not [b for b in app.button if b.key == "test"]
     assert any("Test case: XIC" in h.value for h in app.header)
+
+
+def test_app_cannot_reach_any_code_that_downloads() -> None:
+    """Imports every page in a clean process and lists the modules that came with it."""
+    script = f"""
+import ast, importlib, pathlib, sys
+for path in pathlib.Path({str(APP)!r}).rglob("*.py"):
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.ImportFrom) and node.module.startswith("canmacro"):
+            module = importlib.import_module(node.module)
+            for name in node.names:
+                if not hasattr(module, name.name):
+                    importlib.import_module(f"{{node.module}}.{{name.name}}")
+allowed = {{"canmacro.data." + n for n in ("calendar", "issuer")}}
+data = {{m for m in sys.modules if m.startswith("canmacro.data.")}}
+print(sorted(data - allowed), "yfinance" in sys.modules)
+"""
+    found = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, check=True, timeout=120
+    )
+    assert found.stdout.strip() == "[] False"
+
+
+def test_saved_returns_give_the_same_signals_and_results(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, data: market.Market
+) -> None:
+    prices = data.signals.prices.copy()
+    prices.loc[:"2012-01-23", POWER] = np.nan  # a fund that starts later
+    late = replace(data, signals=replace(data.signals, prices=prices))
+    market.save(late, tmp_path)
+    stored = pd.read_parquet(tmp_path / "returns.parquet")
+    assert stored.iloc[0].drop(market.RATE).isna().all()  # no price level anywhere
+    saved = study.load()
+    dated = replace(saved, meta={**saved.meta, "data_as_of": data.as_of})
+    monkeypatch.setattr(study, "load", lambda: dated)
+    back = market.load(tmp_path)
+    assert back.input_hash == data.input_hash
+    assert back.signals.prices.notna().equals(prices.notna())
+    again = replace(back, signals=replace(data.signals, prices=back.signals.prices))
+    for trigger, setting in (("rsi_above", 70), ("above_average", 200), ("momentum_rank", 1)):
+        strategy = _build(trigger=trigger, setting=setting)
+        pd.testing.assert_frame_equal(
+            design.triggered(strategy, late.signals, RSI_DAYS),
+            design.triggered(strategy, again.signals, RSI_DAYS),
+        )
+        for panel in ("primary", "secondary"):
+            before, after = _run(strategy, late, panel).test, _run(strategy, again, panel).test
+            for key in ("out_of_sample_net", "in_sample_sharpe", "p_value", "pbo"):
+                assert after[key] == pytest.approx(before[key], rel=1e-9)
+    monkeypatch.setattr(study, "load", lambda: saved)
+    with pytest.raises(DataError, match="the return series ends on 2020-11-30"):
+        market.load(tmp_path)
+    gap = prices.copy()
+    gap.loc["2015-06-30", OIL] = np.nan
+    with pytest.raises(DataError, match="price is missing"):
+        market.save(replace(data, signals=replace(data.signals, prices=gap)), tmp_path)
+
+
+def test_deflated_sharpe_decides_for_registered_strategies_only() -> None:
+    marks = CONFIG.validation
+    figures = {"p_value": 0.01, "pbo": 0.01, "benchmark_probability": 0.5, "benchmark_trials": 40}
+    test = pd.Series(figures)
+    assert len(assessment.failures(test, marks)) == 1
+    assert "fails 1 of 3 tests" in assessment.verdict(test, marks)
+    assert lab.failures(test, marks) == []
+    assert lab.session_verdict(test, marks) == "not validated"
+    better = pd.Series({**figures, "benchmark_probability": 0.99})
+    assert "passes all 3 tests" in assessment.verdict(better, marks)
+    assert lab.session_verdict(better, marks) == "not validated"
 
 
 def test_a_missing_regime_month_is_an_error(data: market.Market) -> None:
@@ -398,7 +494,7 @@ def test_script_registers_every_attempt_before_judging_any(
     committed = registry.read()
     monkeypatch.setattr(registry, "PATH", ledger)
     monkeypatch.setattr(register_strategies, "REPORT", report)
-    monkeypatch.setattr(market, "load", lambda: data)
+    monkeypatch.setattr(register_strategies, "fetch", lambda: data)
     quick = CONFIG.model_copy(
         update={"validation": CONFIG.validation.model_copy(update={"resamples": 1000})}
     )
@@ -411,6 +507,7 @@ def test_script_registers_every_attempt_before_judging_any(
     assert family.count == 40
     registry.check_extends(committed, registry.read(ledger))
     text = report.read_text(encoding="utf-8")
+    assert text.count("Registered strategy: all three tests decide. N = 40") == 4
     assert text.count("## Registered") == 2
     # Both strategies are judged by the full count, not only by their own trials.
     assert text.count("| 40 |") == 4

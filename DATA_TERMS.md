@@ -21,7 +21,7 @@ figures were used for and whether the check passed.
 | [Federal Reserve Board](https://www.federalreserve.gov/disclaimer.htm) | GZ credit spread, excess bond premium | **Yes**, `data/vintages/ebp/` | Unless otherwise indicated, information on the Board's website is in the public domain. |
 | [US Energy Information Administration](https://www.eia.gov/about/copyrights_reuse.php) | WTI crude oil | Allowed, not done | US government publications are in the public domain. |
 | [US Treasury](https://home.treasury.gov/utility/site-policies-and-notices) | US term spread | Allowed, not done | A US government source. Its site policies page has no reuse statement. |
-| [Yahoo](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html), via yfinance | ETF prices | **No** | The general terms prohibit automated access and redistribution without permission. yfinance is an unofficial client. The project owner has accepted this, provided it is disclosed, prices are cached, and raw prices are never committed. |
+| [Yahoo](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html), via yfinance | ETF prices | **No** | The general terms prohibit automated access and redistribution without permission. yfinance is an unofficial client. The project owner has accepted this, provided it is disclosed, prices are cached, and raw prices are never committed. Only scripts contact Yahoo, never the app. Daily returns are treated like prices and are not committed, because they rebuild the adjusted prices apart from the starting level. |
 
 Source notice: Source: Statistics Canada, Tables 10-10-0008-01, 10-10-0139-01, 14-10-0287-01 and
 18-10-0004-01. Reproduced and distributed on an "as is" basis with the permission of Statistics

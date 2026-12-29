@@ -214,3 +214,13 @@ Written on 2026-12-29, before any such strategy was run on real prices.
   of sections 5 and 6 with N read from that family. Only its result counts.
 - **A gap that cannot be closed.** Trials from other sessions, or from before a page reload, are not in
   the file. N can be understated there, and nothing in the app can detect it.
+
+### Changes after this section was written
+
+- **2026-12-29, bootstrap.** A resample in which the strategy holds no invested day now has a Sharpe
+  ratio of zero, as in the PBO test. Before, it was undefined and dropped out, which could make the
+  p-value too low. Found while running the app on a strategy with a published answer. Rerunning the
+  strategy of section 5 gave identical results, because it never has such a resample.
+- **2026-12-29, verdict scope restated, not changed.** For a strategy registered by the script, the
+  Deflated Sharpe against the benchmark is one of the three tests that decide. Only for a strategy
+  built in a session is it a diagnostic.

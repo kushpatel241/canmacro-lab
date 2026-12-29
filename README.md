@@ -6,7 +6,7 @@ conditions, and does that relationship survive honest testing?
 > **Not investment advice.** This is a research project. It covers sector ETFs only and
 > recommends nothing.
 
-**Status: Phase 6 of 8 (Strategy Lab), awaiting confirmation.** The data checks are in
+**Status: Phase 6 of 8 (Strategy Lab) is complete.** The data checks are in
 [data/verification.md](data/verification.md), the regime and event results in
 [data/regimes_and_events.md](data/regimes_and_events.md), the two reference portfolios in
 [data/reference_portfolios.md](data/reference_portfolios.md), and the first strategy test in
@@ -86,6 +86,7 @@ python scripts/verify_series.py             # check every series and anchor
 python scripts/validate_equity_series.py    # check the price provider
 python scripts/run_study.py                 # sector responses and reference portfolios, under a minute
 python scripts/run_strategy_tests.py        # the strategy tests; adds any new configuration to the trial registry
+python scripts/export_lab_series.py         # daily returns for the strategy builder; kept on this computer
 streamlit run src/canmacro/app/main.py      # open the app, which reads the saved results
 ```
 
@@ -318,6 +319,12 @@ shown as failing.
   the one before, and fails if a row was changed or removed.
 - **Bootstrap.** 10,000 resamples of whole blocks of days, keeping the strategy and XIC together.
 
+**The test suite is not infallible.** Two faults were found by running the app and looking at its
+output while every test was passing. For strategies that are rarely invested, some bootstrap
+resamples held no invested day, had no Sharpe ratio, and dropped out of the result, which could make
+the p-value too low. An exposure chart also magnified rounding errors until a constant position looked
+like constant trading. Both are fixed and now have tests. No registered result was affected.
+
 **Read the two comparisons with XIC together.** The Deflated Sharpe against XIC looks at return only,
 so it gives no credit for taking less risk. The bootstrap compares Sharpe ratios, so it does. A rule
 that is sometimes in cash cannot be judged fairly on either one alone.
@@ -428,7 +435,14 @@ Signals are read at the last close of each month and traded at the next day's cl
 
 **The page can only answer "fails" or "not validated", never "passes".** A new strategy has no
 registered trials of its own, so its Deflated Sharpe borrows the count of the trials on record. That
-makes it a diagnostic, not a verdict. The page shows the borrowed count and the session's count
+makes it a diagnostic, not a verdict. The page states which rule applies above each result:
+
+| Strategy | What decides | Possible answers |
+|---|---|---|
+| Registered, run by a script | Bootstrap, PBO **and** Deflated Sharpe against XIC | fails, or passes all three |
+| Built in a session | Bootstrap and PBO; the Deflated Sharpe is shown but does not decide | fails, or not validated |
+
+The page shows the borrowed count and the session's count
 separately. The visitor has also seen the whole history, so no part of it is a true test.
 
 To get a verdict, download the session's file from the page and run:
@@ -446,9 +460,19 @@ that gap, so a count can still be too low.
 
 ## Deployment limitations
 
-**Prices.** Raw prices are not in this repository, so the app downloads them from Yahoo after a cold
-start. This happens in the background and never while a page is being drawn. If it fails, the page says
-so and still shows the saved results.
+**No data calls from the app.** The app reads files saved in this project and never contacts a data
+source. Scripts do all the downloading. A test imports every page and fails if any of them can reach
+code that downloads. There are two reasons:
+
+- **Licensing.** Yahoo's terms prohibit automated access and redistribution without permission. A
+  public app fetching prices for its visitors would be a much larger use than one script run by the
+  project owner.
+- **Performance.** No page ever waits for the network, and a cold start is no slower than any other.
+
+**The strategy builder needs one more file.** Its tests use each ETF's daily total returns, written to
+`data/lab/` by `scripts/export_lab_series.py`. That file is **not in this repository**. Daily returns
+rebuild the full adjusted price history apart from its starting level, so publishing them is close to
+publishing Yahoo's prices. Without the file the page says so, and everything else still works.
 
 **Trial counts.** Streamlit Community Cloud discards files when the app restarts. If
 the app saved its own trials, the count would silently fall back and inflate the Deflated Sharpe

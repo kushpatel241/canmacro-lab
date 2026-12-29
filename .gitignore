@@ -13,3 +13,6 @@ __pycache__/
 .ruff_cache/
 .coverage
 coverage.xml
+# Daily ETF returns rebuild Yahoo's adjusted prices up to a constant. Not published unless the
+# project owner decides to.
+data/lab/

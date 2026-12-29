@@ -20,6 +20,7 @@ with build:
 with example:
     st.header("Test case: XIC above its moving average")
     st.write(display.TREND_RULE)
+    st.info(display.REGISTERED_RULE)
     boxes, beside = st.columns([3, 2])
     beside.info(display.selection_note(tested.strategy_periods))
     for _, row in tests[tests["timing"] == "next_close"].iterrows():
