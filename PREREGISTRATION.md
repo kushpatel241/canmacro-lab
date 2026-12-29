@@ -171,3 +171,46 @@ This entry was committed before the new figure was computed.
   keeping the same lookback made no difference.
 - The registry still has 120 rows. The new column was added after checking that every earlier value
   was identical.
+
+## 7. What choosing the lookback was worth, stated after seeing the results
+
+Logged on 2026-12-29. This is a description of the strategy in section 5, not a preregistered test.
+
+- **The finding.** In the training years, the lookback chosen each year led the average fixed
+  lookback by 0.28 in Sharpe ratio on the primary panel and 0.35 on the secondary. In the testing
+  years that followed, the lead was 0.17 and 0.08. So 0.11 and 0.27 of it disappeared.
+- **What it does not say.** The yearly choice did not do worse than a fixed lookback. An earlier
+  summary in this project used the shrinkage of 0.11 and 0.27 as if it were a shortfall, which was
+  wrong. In testing it still beat the average of the 30 fixed lookbacks.
+- **How sure that remaining lead is.** The 95% bootstrap interval is -0.03 to +0.36 on the primary
+  panel and -0.17 to +0.33 on the secondary. Neither is distinguishable from zero.
+- **What to expect.** Part of the training lead is automatic, because the best of 30 always looks
+  better than the average of 30. Shrinkage is therefore the normal result, not a surprise.
+
+## 8. Strategies built in the app
+
+Written on 2026-12-29, before any such strategy was run on real prices.
+
+- **What a visitor sets.** A trigger, the response of each sector while it is on (long, short, cash or
+  a weight), what to hold while it is off, a holding period, and a transaction cost.
+- **Timing.** Signals are read at the last close of each month and traded at the next day's close.
+  `same_close` is run too and shown only as a comparison.
+- **What is counted.** Every strategy is run with five holding periods: 1, 2, 3, 6 and 12 months. PBO
+  needs that set, because it asks how well the best past setting does afterwards. All five are trials,
+  on each panel and in each execution mode. Changing the cost makes a new configuration.
+- **In-sample and out-of-sample.** The first 60 months, and everything after. Nothing is chosen again
+  over time, so there is one split. The later months are not truly unseen: a visitor can look at
+  the whole history and try again.
+- **N.** All registered trials, whatever their family, plus the trials of the session. The two are
+  shown apart. The spread across trials is that of the same pool on the same panel. It is never
+  allowed to fall during a session, nor below that of the registered trials, so trying more can only
+  raise the bar.
+- **Verdict.** Only "fails" or "not validated", never "passes". It fails if the bootstrap p-value or PBO
+  misses its mark. The Deflated Sharpe is shown as a diagnostic and does not decide, because its
+  trial count is borrowed from another strategy family.
+- **Validation.** `scripts/register_strategies.py` reads a file downloaded from the app. It holds every
+  strategy tried in that session, not only the best one. The script registers all of them in the
+  family `strategy_lab` before judging any, uses 10,000 resamples, and applies the three pass marks
+  of sections 5 and 6 with N read from that family. Only its result counts.
+- **A gap that cannot be closed.** Trials from other sessions, or from before a page reload, are not in
+  the file. N can be understated there, and nothing in the app can detect it.
