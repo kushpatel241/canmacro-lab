@@ -31,7 +31,7 @@ st.markdown(
     "**Detectable** is the smallest true gap from XIC that this many months would detect 80% of "
     "the time at 95% confidence. A real effect smaller than this would usually be missed."
 )
-st.info(display.null_statement(found.regime_response, "regime"))
+st.info(display.null_statement(found.regime_response, found.robustness, "regime"))
 st.table(
     display.month_counts(found.counts, found.regime_response, labels, names, warn), hide_index=True
 )
@@ -53,11 +53,11 @@ st.markdown(
     f"moved {moved['primary']['months_moved']} of {moved['primary']['months']} months to another "
     "regime and added no return observations. The 2001 version stays the main result."
 )
-changes = display.robustness_changes(found.robustness, labels, names)
+compared, changes = display.baseline_changes(found.robustness, labels, names)
 if changes.empty:
     st.write("No conclusion changed in either panel.")
 else:
-    st.write(f"{len(changes)} of {len(found.robustness)} conclusions changed:")
+    st.write(f"{len(changes)} of {compared} conclusions changed:")
     st.table(changes, hide_index=True)
 st.caption(
     "Events do not use these scores, so they are unaffected. The pooled tests under the 1986 "

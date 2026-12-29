@@ -135,7 +135,7 @@ def test_study_covers_both_panels_and_survives_saving(
     # From December 2005 and January 2012 to November 2016, the last month with a next one.
     assert months.to_dict() == {"primary": 132, "secondary": 59}
     assert loaded.meta == synthetic_study.meta
-    assert len(loaded.joint_tests) == 8  # two tests, two panels, two baselines
+    assert len(loaded.joint_tests) == 12  # two tests, two panels, three runs
 
 
 def test_study_repeats_exactly_and_the_hash_follows_the_data(synthetic_study: study.Study) -> None:
@@ -171,7 +171,7 @@ def test_null_result_is_stated_with_what_could_have_been_detected(
     synthetic_study: study.Study,
 ) -> None:
     found = synthetic_study.regime_response
-    said = display.null_statement(found, "regime")
+    said = display.null_statement(found, synthetic_study.robustness, "regime")
     smallest = found[found["panel"] == "primary"]["detectable"].min()
     yearly = 100 * ((1 + smallest / 100) ** 12 - 1)
     assert f"{smallest:.2f}% a month ({yearly:.0f}% a year)" in said
@@ -195,12 +195,34 @@ def test_raw_and_effective_counts_are_shown_for_every_event_and_horizon(
 
 def test_baseline_check_compares_the_same_months(synthetic_study: study.Study) -> None:
     table = synthetic_study.robustness
-    months = table[table["sector"] == "XFN.TO"].groupby("panel")[["main_months", "check_months"]]
-    totals = months.sum()
-    assert (totals["main_months"] == totals["check_months"]).all()
+    assert set(table["check"]) == {study.CHECK, study.NEXT}
+    table = table[(table["check"] == study.CHECK) & (table["sector"] == "XFN.TO")]
+    totals = table.groupby("panel")[["main_count", "check_count"]].sum()
+    assert (totals["main_count"] == totals["check_count"]).all()
     moved = synthetic_study.meta["baseline_check"]
     assert isinstance(moved, dict)
     assert moved["primary"]["months_moved"] > 0
+
+
+def test_next_close_check_starts_and_ends_one_day_later(synthetic_study: study.Study) -> None:
+    table = synthetic_study.robustness
+    late = table[(table["check"] == study.NEXT) & (table["kind"] == "event")]
+    row = late[(late["id"] == "oil_surge") & (late["horizon_months"] == 1)].iloc[0]
+    price = prices()
+    dates = pd.to_datetime(synthetic_study.episodes.query("id == 'oil_surge'")["date"])
+    start = price.index[price.index >= pd.Timestamp(CONFIG.sectors.panels.primary.start)][0]
+    found = []
+    for day in dates[dates >= start]:
+        end = day + pd.DateOffset(months=1)
+        if end > price.index[-2]:
+            continue
+        bought = price.index.searchsorted(day, side="right")
+        sold = price.index.searchsorted(end, side="right")
+        gain = 100 * (price.iloc[sold] / price.iloc[bought] - 1)
+        found.append(gain[row["sector"]] - gain["XIC.TO"])
+    assert row["panel"] == "primary"
+    assert row["check_count"] == len(found)
+    assert row["check_excess"] == pytest.approx(np.mean(found))
 
 
 def _event_names() -> dict[str, str]:

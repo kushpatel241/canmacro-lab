@@ -1,10 +1,14 @@
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
+from pydantic import ValidationError
 from synthetic import CONFIG, macro, prices
 
 from canmacro.backtest import engine, portfolio, references
 from canmacro.backtest.costs import FREE, CostModel
+from canmacro.config import ExecutionTiming
 from canmacro.data import DataError
 from canmacro.data.issuer import IssuerReturns, trailing_return
 from canmacro.validation import metrics
@@ -30,19 +34,59 @@ def test_no_lookahead_perfect_foresight_is_not_rewarded() -> None:
     returns, cash = _market()
     weights = _best_fund(returns)
     cheating = (weights[FUNDS] * returns).sum(axis=1)  # what an engine without a shift would earn
-    honest = engine.simulate(weights, returns, cash, FREE, "daily").returns
+    honest = engine.simulate(weights, returns, cash, FREE, "daily", "same_close").returns
     assert np.prod(1 + cheating.to_numpy()) > 100  # the signal really is perfect foresight
     assert np.prod(1 + honest.to_numpy()) < 3
     delayed = (weights[FUNDS].shift(1) * returns).sum(axis=1).iloc[1:]
     np.testing.assert_allclose(honest, delayed, atol=1e-12)
     # Control: a signal that already leaks tomorrow's winner is rewarded, so this test can fail.
     leaked = weights.shift(-1).ffill()
-    rewarded = engine.simulate(leaked, returns, cash, FREE, "daily").returns
+    rewarded = engine.simulate(leaked, returns, cash, FREE, "daily", "same_close").returns
     np.testing.assert_allclose(rewarded, cheating.iloc[1:], atol=1e-12)
 
 
+def test_next_close_waits_one_more_day() -> None:
+    returns, cash = _market()
+    weights = _best_fund(returns)
+    late = engine.simulate(weights, returns, cash, FREE, "daily", "next_close")
+    expected = (weights[FUNDS].shift(2) * returns).sum(axis=1).iloc[2:]
+    np.testing.assert_allclose(late.returns, expected, atol=1e-12)
+    assert late.opened == returns.index[1]
+    # Even knowing the next day's winner is worthless if the trade waits for that day's close.
+    early = engine.simulate(weights.shift(-1).ffill(), returns, cash, FREE, "daily", "next_close")
+    assert np.prod(1 + early.returns.to_numpy()) < 3
+
+
+def test_monthly_trades_happen_at_the_close_each_mode_promises() -> None:
+    days = pd.bdate_range("2021-01-20", "2021-03-10")
+    returns = pd.DataFrame({"A": 0.01, "B": 0.0}, index=days)
+    both = engine.run_both(
+        portfolio.equal_weight(days, ["A", "B"]),
+        returns,
+        pd.Series(0.0, index=days),
+        FREE,
+        "first_trading_day_of_month",
+    )
+    first_earned = {k: v.net.turnover[v.net.turnover > 0].index[1:] for k, v in both.items()}
+    # Same close: traded on January's last close, so February 1 is the first day affected.
+    assert first_earned["same_close"].tolist() == list(pd.to_datetime(["2021-02-01", "2021-03-01"]))
+    # Next close: traded at the close of the first trading day.
+    assert first_earned["next_close"].tolist() == list(pd.to_datetime(["2021-02-02", "2021-03-02"]))
+    assert both["same_close"].net.returns.index.equals(both["next_close"].net.returns.index)
+    assert both["same_close"].net.opened == both["next_close"].net.opened
+
+
+def test_price_signals_cannot_be_configured_to_use_the_same_close() -> None:
+    assert ExecutionTiming(price="next_close", macro="same_close").macro == "same_close"
+    with pytest.raises(ValidationError, match="next_close"):
+        ExecutionTiming.model_validate({"price": "same_close", "macro": "next_close"})
+
+
+@pytest.mark.parametrize("timing", ["same_close", "next_close"])
 @pytest.mark.parametrize("rule", ["first_trading_day_of_month", "daily"])
-def test_no_lookahead_later_data_never_changes_earlier_results(rule: portfolio.Rule) -> None:
+def test_no_lookahead_later_data_never_changes_earlier_results(
+    rule: portfolio.Rule, timing: portfolio.Timing
+) -> None:
     returns, cash = _market()
     weights = _best_fund(returns)
     cut = returns.index[400]
@@ -51,13 +95,15 @@ def test_no_lookahead_later_data_never_changes_earlier_results(rule: portfolio.R
     # The weight decided on the cut day may change too: it first matters the day after.
     mixed_weights = _best_fund(mixed_returns)
     mixed_weights.loc[cut] = [0.0, 0.0, 0.0, 1.0]
-    before = engine.simulate(weights, returns, cash, COSTS, rule).returns
-    after = engine.simulate(mixed_weights, mixed_returns, cash, COSTS, rule).returns
+    before = engine.simulate(weights, returns, cash, COSTS, rule, timing).returns
+    after = engine.simulate(mixed_weights, mixed_returns, cash, COSTS, rule, timing).returns
     pd.testing.assert_series_equal(before.loc[:cut], after.loc[:cut])
-    assert not np.allclose(before.loc[cut:].iloc[1:], after.loc[cut:].iloc[1:])
+    assert not np.allclose(before.loc[cut:].iloc[2:], after.loc[cut:].iloc[2:])
 
 
-def test_engine_matches_a_plain_day_by_day_ledger() -> None:
+@pytest.mark.parametrize("timing", ["same_close", "next_close"])
+@pytest.mark.parametrize("rebate", [0.0, 0.4, 1.0])
+def test_engine_matches_a_plain_day_by_day_ledger(timing: portfolio.Timing, rebate: float) -> None:
     """Recompute with an independent loop, including shorts, cash, drift and both costs."""
     returns, cash = _market()
     rng = np.random.default_rng(5)
@@ -65,17 +111,21 @@ def test_engine_matches_a_plain_day_by_day_ledger() -> None:
     raw /= np.abs(raw).sum(axis=1, keepdims=True) * 1.01
     weights = pd.DataFrame(raw, index=returns.index, columns=FUNDS)
     weights["cash"] = 1 - weights.sum(axis=1)
-    book = engine.simulate(weights, returns, cash, COSTS, "first_trading_day_of_month")
+    costs = replace(COSTS, rebate_share=rebate)
+    book = engine.simulate(weights, returns, cash, costs, "first_trading_day_of_month", timing)
+    wait = portfolio.DELAY[timing]
 
     holdings, money, value, seen = np.zeros(3), 1.0, 1.0, []
     days = returns.index
-    for i in range(1, len(days)):
-        if i == 1 or days[i].month != days[i - 1].month:
-            target = weights[FUNDS].iloc[i - 1].to_numpy()
+    for i in range(wait, len(days)):
+        decided = i - wait
+        if i == wait or days[decided + 1].month != days[decided].month:
+            target = weights[FUNDS].iloc[decided].to_numpy()
             fee = value * COSTS.transaction_rate * np.abs(target - holdings / value).sum()
             holdings = target * (value - fee)
             money = value - fee - holdings.sum()
-        interest, borrowed = money * cash.iloc[i], -holdings[holdings < 0].sum()
+        borrowed = -holdings[holdings < 0].sum()
+        interest = (money - (1 - rebate) * borrowed) * cash.iloc[i]
         holdings = holdings * (1 + returns.iloc[i].to_numpy())
         money += interest - borrowed * COSTS.borrow_daily
         new = holdings.sum() + money
@@ -91,7 +141,9 @@ def test_costs_are_charged_on_one_way_turnover() -> None:
     weights = pd.DataFrame({"A": 1.0, "B": 0.0, "cash": 0.0}, index=days)
     weights.loc["2020-02-28":, ["A", "B"]] = [0.0, 1.0]  # known on February's last trading day
     zero = pd.Series(0.0, index=days)
-    test = engine.run(weights, flat, zero, CostModel(0.001, 0), "first_trading_day_of_month")
+    test = engine.run(
+        weights, flat, zero, CostModel(0.001, 0), "first_trading_day_of_month", "same_close"
+    )
     traded = test.net.turnover[test.net.turnover > 0]
     # Buying A, then selling all of A and buying B: 1 + 2.
     assert traded.to_dict() == {days[1]: 1.0, pd.Timestamp("2020-03-02"): 2.0}
@@ -104,13 +156,31 @@ def test_cash_earns_the_risk_free_rate_and_shorts_pay_to_borrow() -> None:
     annual = pd.Series(2.52, index=days)
     cash = engine.daily_risk_free(annual, 252)
     flat = pd.DataFrame({"A": 0.0}, index=days)
-    idle = engine.simulate(portfolio.constant(days, {"A": 0.0}), flat, cash, COSTS, "never")
+    idle = engine.simulate(
+        portfolio.constant(days, {"A": 0.0}), flat, cash, COSTS, "never", "same_close"
+    )
     np.testing.assert_allclose(idle.returns, 0.0001)
     short = portfolio.constant(days, {"A": -1.0})
-    book = engine.simulate(short, flat, cash * 0, CostModel(0, 0.01 / 252), "never")
+    book = engine.simulate(short, flat, cash * 0, CostModel(0, 0.01 / 252), "never", "same_close")
     assert (1 + book.returns).prod() == pytest.approx(0.99, abs=1e-6)
     assert book.gross_exposure.iloc[0] == 1
     assert book.net_exposure.iloc[0] == -1
+
+
+def test_short_proceeds_earn_nothing_unless_a_rebate_is_set() -> None:
+    days = pd.bdate_range("2021-01-01", periods=253)
+    cash = engine.daily_risk_free(pd.Series(2.52, index=days), 252)
+    flat = pd.DataFrame({"A": 0.0}, index=days)
+    short = portfolio.constant(days, {"A": -1.0})
+    earned = {}
+    for share in (0.0, 0.5, 1.0):
+        costs = CostModel(0, 0, share)
+        test = engine.run(short, flat, cash, costs, "never", "same_close")
+        earned[share] = test.gross.returns.iloc[0]
+        pd.testing.assert_series_equal(test.gross.returns, test.net.returns)
+    # The investor's own money earns 1 basis point a day, and the proceeds only the rebate.
+    assert earned == pytest.approx({0.0: 0.0001, 0.5: 0.00015, 1.0: 0.0002})
+    assert CostModel.from_config(CONFIG.costs).rebate_share == 0
 
 
 def test_weights_drift_between_rebalances() -> None:
@@ -118,7 +188,12 @@ def test_weights_drift_between_rebalances() -> None:
     returns = pd.DataFrame({"A": 0.01, "B": 0.0}, index=days)
     zero = pd.Series(0.0, index=days)
     book = engine.simulate(
-        portfolio.equal_weight(days, ["A", "B"]), returns, zero, FREE, "first_trading_day_of_month"
+        portfolio.equal_weight(days, ["A", "B"]),
+        returns,
+        zero,
+        FREE,
+        "first_trading_day_of_month",
+        "same_close",
     )
     february = 1.01**20
     drifted = february / (february + 1)
@@ -137,7 +212,7 @@ def test_bad_weights_are_refused() -> None:
     good = portfolio.equal_weight(pd.DatetimeIndex(returns.index), FUNDS)
 
     def attempt(weights: pd.DataFrame, moves: pd.DataFrame = returns) -> None:
-        engine.simulate(weights, moves, cash, FREE, "daily")
+        engine.simulate(weights, moves, cash, FREE, "daily", "same_close")
 
     attempt(good)
     attempt(good.assign(A=good["A"] + 5e-9))
@@ -212,9 +287,12 @@ def test_flat_returns_have_no_ratios() -> None:
 def test_reference_portfolios_match_their_prices() -> None:
     price, rate = prices(), macro()["boc_policy_rate"]
     found, years = references.run(CONFIG, price, rate)
-    assert len(found) == 8
+    assert len(found) == 16
     held = found[(found["portfolio"] == references.BENCHMARK) & (found["panel"] == "primary")]
-    window = price["XIC.TO"].loc[pd.Timestamp(CONFIG.sectors.panels.primary.start) :]
+    modes = held.pivot_table(index="costs", columns="timing", values="cagr")
+    assert modes["same_close"].to_numpy() == pytest.approx(modes["next_close"].to_numpy())
+    held = held[held["timing"] == "next_close"]
+    window = price["XIC.TO"].loc[pd.Timestamp(CONFIG.sectors.panels.primary.start) :].iloc[1:]
     span = (window.index[-1] - window.index[0]).days / 365.25
     expected = 100 * ((window.iloc[-1] / window.iloc[0]) ** (1 / span) - 1)
     assert held.set_index("costs")["cagr"]["gross"] == pytest.approx(expected)

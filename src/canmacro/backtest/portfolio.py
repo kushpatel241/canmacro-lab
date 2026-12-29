@@ -13,6 +13,8 @@ import pandas as pd
 CASH = "cash"
 TOLERANCE = 1e-8
 Rule = Literal["first_trading_day_of_month", "daily", "never"]
+Timing = Literal["same_close", "next_close"]
+DELAY: dict[Timing, int] = {"same_close": 1, "next_close": 2}
 
 
 def check_weights(weights: pd.DataFrame, max_gross: float) -> None:

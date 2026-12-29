@@ -14,6 +14,8 @@ st.markdown(
     "*no* when the sign differs, or when either panel's estimate is outside the other's interval."
 )
 
+st.warning(display.SAME_CLOSE_NOTE)
+
 kind = st.radio("Condition", ["Regimes", "Events"], horizontal=True)
 if kind == "Regimes":
     labels = {r.id: r.label for r in config.regimes.regimes}
@@ -31,7 +33,7 @@ else:
 
 what = kind.lower().removesuffix("s")
 if shown[shown["panel"] == "primary"]["detectable"].notna().any():
-    st.info(display.null_statement(shown, what))
+    st.info(display.null_statement(shown, found.robustness, what))
 st.caption(display.chance_note(everything, what))
 if shown.empty:
     st.write("No episode in either panel has finished this window.")
@@ -44,6 +46,10 @@ else:
         "overlap, which is the real amount of evidence; the intervals are based on it. A "
         "**detectable gap** is the smallest true gap that would be found 80% of the time."
     )
+    said, moved = display.timing_check(found.robustness, what, labels, names)
+    st.markdown(said)
+    if len(moved):
+        st.table(moved, hide_index=True)
     if kind == "Regimes":
         st.subheader("All sectors together")
         st.markdown(display.POOLED_NOTE)
@@ -51,12 +57,7 @@ else:
         st.table(display.pooled_effects(main, labels).set_index("Regime"))
         tests = found.joint_tests[found.joint_tests["baseline"] == study.MAIN]
         st.table(display.joint_tests(tests), hide_index=True)
-        st.caption(
-            "Sector fixed effects, with errors clustered by month and also by month and sector. "
-            "The wider interval is shown, because three or four sectors are too few to rely on "
-            "clustering by sector. The joint tests cluster by month. PREREGISTRATION.md fixed "
-            "these rules before the results were computed."
-        )
+        st.caption(display.CLUSTER_NOTE)
     st.subheader("Spread of outcomes")
     st.dataframe(display.dispersion(shown, names, labels), hide_index=True)
     st.caption("Minimum and maximum have no interval, because resampling cannot estimate extremes.")

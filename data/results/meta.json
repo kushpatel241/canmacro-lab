@@ -1,6 +1,6 @@
 {
   "data_as_of": "2026-12-24",
-  "computed": "2026-12-28",
+  "computed": "2026-12-29",
   "seed": 42,
   "resamples": 10000,
   "input_hash": "e2203d62c91c",
@@ -20,7 +20,8 @@
   },
   "costs": {
     "transaction_bps": 10.0,
-    "borrow_percent": 1.0
+    "borrow_percent": 1.0,
+    "short_rebate_percent": 0.0
   },
   "current": {
     "month": "2026-11",

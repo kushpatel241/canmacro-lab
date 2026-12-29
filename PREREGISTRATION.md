@@ -72,3 +72,25 @@ Run on real returns on 2026-12-28, after commit `fb5b192` fixed the rules above.
 One implementation detail changed after the first real run, for speed: the detectable size of the
 joint tests averages over 500 random patterns of effects instead of 2,000. Statistics, p-values and
 conclusions are not affected.
+
+## 4. Amendments of 2026-12-29
+
+Decided by the project owner after the results in section 3 were known, and before any strategy was
+tested.
+
+- **Month clustering becomes primary in the pooled model.** Section 2b reported the wider of two
+  intervals. That rule was not principled: it mixed a sound method with an unreliable one. With 251
+  or 178 months, clustering by month is adequate. Three or four sectors are far below what
+  cluster-robust inference requires. The interval clustered by month and sector stays beside it as a
+  sensitivity, labelled unreliable. **This makes the reported intervals narrower, and it was done
+  after seeing them. No conclusion changed:** the average sector is still not distinguishable from
+  XIC in any regime on either panel.
+- **Execution timing is explicit.** Trades wait for the next day's close, and that mode governs.
+  Price signals may not use the signal day's own close. Results so far had assumed it.
+  - *Effect:* 1 of 28 regime conclusions and 1 of 280 event conclusions changed. On the primary
+    panel, materials in Growth-/Inflation+ now exclude zero (+2.49% a month, +0.10 to +5.17), and so
+    do materials in the month after CPI crosses above 3% (-4.79%, -9.64 to -0.41). That is 1 of 12
+    regime results and 1 of 93 event results, no more than luck would produce. The joint tests are
+    still not rejected (p = 0.53 and p = 0.24).
+- **Short-sale proceeds earn nothing by default.** They had earned the full risk-free rate. No
+  portfolio has held a short, so no result changed.

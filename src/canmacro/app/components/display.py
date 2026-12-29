@@ -50,21 +50,30 @@ def gap_text(percent: float, months: int) -> str:
     return f"{percent:.2f}% {over} ({annualized(percent, months):.0f}% a year)"
 
 
-def null_statement(responses: pd.DataFrame, what: str) -> str:
-    """The headline: what this sample can detect, stated with the result it qualifies."""
+def null_statement(responses: pd.DataFrame, robustness: pd.DataFrame, what: str) -> str:
+    """The headline: what this sample can detect, stated with the results it qualifies."""
     clear, tested = _clear(responses, "primary")
     mine = responses[(responses["panel"] == "primary") & responses["detectable"].notna()]
     months = int(mine["horizon_months"].iloc[0])
     low, high = (gap_text(mine["detectable"].agg(f), months) for f in ("min", "max"))
+    keys = ["id", "horizon_months", "sector", "panel"]
+    late = robustness[(robustness["check"] == "next close") & (robustness["kind"] == what)]
+    late = late.merge(mine[keys], on=keys)
+    found_late = int(late["check_verdict"].str.contains("above zero|below zero").sum())
     # The best event tests can detect gaps of 3-5% a year, so "all" would be untrue there.
     reach = "effects" if what == "regime" else "most effects"
-    outcome = "none is" if clear == 0 else f"{clear} is" if clear == 1 else f"{clear} are"
+
+    def number(n: int) -> str:
+        return "none is" if n == 0 else f"{n} is" if n == 1 else f"{n} are"
+
     return (
         f"**At this sample size, {reach} of a plausible magnitude are undetectable.** To be found "
         "80% of the time, a sector would have to beat or trail XIC by at least "
         f"**{low}** in the best-measured case and **{high}** in the worst. Of {tested} "
-        f"primary-panel {what} results, {outcome} distinguishable from zero. That reflects the "
-        f"size of the sample. It is not evidence that the {what} has no effect."
+        f"primary-panel {what} results, {number(clear)} distinguishable from zero when bought at "
+        f"the signal day's close, and **{number(found_late)} at the next day's close, which "
+        f"governs**. Luck alone would produce about {tested / 20:.1f}. That reflects the size of "
+        f"the sample. It is not evidence that the {what} has no effect."
     )
 
 
@@ -195,16 +204,58 @@ def pooled_effects(effects: pd.DataFrame, labels: dict[str, str]) -> pd.DataFram
         line = {"Regime": label}
         for _, e in pair.iterrows():
             title = e["panel"].capitalize()
+            by_sector = "undefined"
+            if not pd.isna(e["error_both"]):
+                by_sector = f"{e['low_both']:+.2f} to {e['high_both']:+.2f}"
             line |= {
                 f"{title}: average sector": f"{e['value']:+.2f}% ({e['low']:+.2f} to "
                 f"{e['high']:+.2f})",
                 f"{title}: months": e["months"],
                 f"{title}: result": e["verdict"],
                 f"{title}: detectable gap": gap_text(e["detectable"], 1),
-                f"{title}: wider interval from": f"clustering by {e['basis']}",
+                f"{title}: sector-clustered interval (unreliable, "
+                f"{e['sector_clusters']} clusters)": by_sector,
             }
         rows.append(line)
     return pd.DataFrame(rows)
+
+
+CLUSTER_NOTE = (
+    "Results use standard errors clustered by month: 251 clusters in the primary panel and 178 in "
+    "the secondary are enough. The sector-clustered interval, clustered by month and sector, is a "
+    "conservative sensitivity. It is unreliable, because three or four sectors are far fewer "
+    "clusters than the method needs, and it decides nothing. Where it is undefined, the estimated "
+    "variance was not positive, which is a symptom of the same problem. The joint tests cluster by "
+    "month. PREREGISTRATION.md records when and why month clustering became the primary choice."
+)
+SAME_CLOSE_NOTE = (
+    "**Execution:** these returns start at the close of the signal day (`same_close`), so they "
+    "assume execution in the closing auction on the signal date."
+)
+
+
+def timing_check(
+    robustness: pd.DataFrame, kind: str, labels: dict[str, str], names: dict[str, str]
+) -> tuple[str, pd.DataFrame]:
+    """What changes when every return starts one trading day later."""
+    mine = robustness[(robustness["check"] == "next close") & (robustness["kind"] == kind)]
+    changed = changes(mine, labels, names, "Next close (governs)")
+    text = (
+        f"Waiting for the next day's close (`next_close`) changes {len(changed)} of {len(mine)} "
+        f"{kind} conclusions."
+    )
+    if len(changed):
+        text += " Where they differ, the next-close result governs."
+    return text, changed
+
+
+def short_note(costs: dict[str, float]) -> str:
+    """Must appear wherever a portfolio holds a short position."""
+    return (
+        f"Short positions pay {costs['borrow_percent']:.1f}% a year to borrow, and the cash they "
+        f"raise earns {costs['short_rebate_percent']:.0f}% of the risk-free rate. A higher rebate, "
+        "as large institutions receive, would flatter any strategy that shorts."
+    )
 
 
 def joint_tests(tests: pd.DataFrame) -> pd.DataFrame:
@@ -232,21 +283,28 @@ POOLED_NOTE = (
 )
 
 
-def robustness_changes(
-    robustness: pd.DataFrame, labels: dict[str, str], names: dict[str, str]
+def changes(
+    compared: pd.DataFrame, labels: dict[str, str], names: dict[str, str], check: str
 ) -> pd.DataFrame:
-    """Only the results whose conclusion depends on the baseline."""
-    changed = robustness[robustness["changed"].astype(bool)]
+    """Only the results whose conclusion depends on the check."""
     return pd.DataFrame(
         {
-            "Regime": labels[r["id"]],
+            "Condition": labels[r["id"]],
             "Sector": names[r["sector"]],
+            "Months ahead": r["horizon_months"],
             "Panel": r["panel"].capitalize(),
-            "2001 baseline (main)": f"{ranged(r, 'main_excess')}: {r['main_verdict']}",
-            "1986 baseline (check)": f"{ranged(r, 'check_excess')}: {r['check_verdict']}",
+            "Main result": f"{ranged(r, 'main_excess')}: {r['main_verdict']}",
+            check: f"{ranged(r, 'check_excess')}: {r['check_verdict']}",
         }
-        for _, r in changed.iterrows()
+        for _, r in compared[compared["changed"].astype(bool)].iterrows()
     )
+
+
+def baseline_changes(
+    robustness: pd.DataFrame, labels: dict[str, str], names: dict[str, str]
+) -> tuple[int, pd.DataFrame]:
+    mine = robustness[robustness["check"] == "1986 baseline"]
+    return len(mine), changes(mine, labels, names, "1986 baseline (check)")
 
 
 METRICS = {
@@ -270,7 +328,7 @@ METRIC_NOTE = (
 
 
 def references(found: pd.DataFrame) -> pd.DataFrame:
-    """Reference portfolios, gross and net next to each other."""
+    """Reference portfolios in the governing mode, gross and net next to each other."""
     return pd.DataFrame(
         {
             "Portfolio": r["portfolio"],
@@ -281,5 +339,30 @@ def references(found: pd.DataFrame) -> pd.DataFrame:
                 for key, (title, form) in METRICS.items()
             },
         }
-        for _, r in found.iterrows()
+        for _, r in found[found["timing"] == "next_close"].iterrows()
+    )
+
+
+TIMING_NOTE = (
+    "**Execution:** a signal known at one day's close is traded at the next day's close "
+    "(`next_close`), and that mode governs. `same_close` would assume execution in the closing "
+    "auction on the signal date. It is shown only so that the gap is visible, over the same days."
+)
+
+
+def timing_gap(found: pd.DataFrame, by: list[str]) -> pd.DataFrame:
+    """Net results in both execution modes, and the difference."""
+    net = found[found["costs"] == "net"]
+    late = net[net["timing"] == "next_close"]
+    pairs = late.merge(net[net["timing"] == "same_close"], on=by, suffixes=("", "_same"))
+    return pd.DataFrame(
+        {
+            **{b.capitalize(): str(r[b])[:1].upper() + str(r[b])[1:] for b in by},
+            "CAGR, next_close (governs)": f"{r['cagr']:.2f}%",
+            "CAGR, same_close": f"{r['cagr_same']:.2f}%",
+            "Gap": f"{r['cagr_same'] - r['cagr']:+.2f} points",
+            "Sharpe, next_close (governs)": f"{r['sharpe']:.3f}",
+            "Sharpe, same_close": f"{r['sharpe_same']:.3f}",
+        }
+        for _, r in pairs.iterrows()
     )

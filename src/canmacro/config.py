@@ -298,10 +298,19 @@ class CycleConfig(Strict):
     recessions: list[Recession]
 
 
+class ExecutionTiming(Strict):
+    """The governing mode for each kind of signal. Price signals may never use same_close."""
+
+    price: Literal["next_close"]
+    macro: Literal["same_close", "next_close"]
+
+
 class CostConfig(Strict):
     transaction_cost_bps: float = Field(ge=0)
     transaction_cost_bps_range: tuple[float, float]
     borrow_cost_annual: float = Field(ge=0)
+    short_rebate_share: float = Field(ge=0, le=1)
+    execution_timing: ExecutionTiming
     max_gross_exposure: float = Field(gt=0)
     trading_days_per_year: int = Field(gt=0)
     risk_free_series: str

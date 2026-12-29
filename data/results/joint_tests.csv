@@ -7,3 +7,7 @@ baseline,panel,test,question,statistic,restrictions,freedom,p_value,detectable,v
 1986 baseline,primary,any_sector,No sector's excess return depends on the regime,0.9409,9,250,0.4901,0.5664,not rejected
 1986 baseline,secondary,same_for_all,The average sector's excess return is the same in every regime,1.5868,3,177,0.1942,0.4692,not rejected
 1986 baseline,secondary,any_sector,No sector's excess return depends on the regime,0.9710,12,177,0.4783,0.4993,not rejected
+next close,primary,same_for_all,The average sector's excess return is the same in every regime,0.1479,3,250,0.9310,0.5190,not rejected
+next close,primary,any_sector,No sector's excess return depends on the regime,0.8921,9,250,0.5329,0.5421,not rejected
+next close,secondary,same_for_all,The average sector's excess return is the same in every regime,0.7285,3,177,0.5363,0.4546,not rejected
+next close,secondary,any_sector,No sector's excess return depends on the regime,1.2626,12,177,0.2446,0.4865,not rejected

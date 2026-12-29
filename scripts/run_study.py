@@ -43,10 +43,16 @@ def report(result: study.Study, config: Config) -> str:
         listed.append((name, len(mine), *(int((mine >= s).sum()) for s in starts.values()), dates))
     moved = meta["baseline_check"]
     assert isinstance(moved, dict)
-    changes = display.robustness_changes(result.robustness, regimes, names)
+    compared, changes = display.baseline_changes(result.robustness, regimes, names)
+
+    def timing(kind: str, labels: dict[str, str]) -> str:
+        said, moved = display.timing_check(result.robustness, kind, labels, names)
+        return f"{said}\n\n{markdown(moved)}" if len(moved) else said
+
     by_horizon = result.event_response.groupby("horizon_months")
     power = "\n\n".join(
-        f"**{h} months ahead.** {display.null_statement(rows, 'event')}" for h, rows in by_horizon
+        f"**{h} months ahead.** {display.null_statement(rows, result.robustness, 'event')}"
+        for h, rows in by_horizon
     ).replace("**1 months", "**1 month")
 
     def of(frame: pd.DataFrame, baseline: str) -> pd.DataFrame:
@@ -73,7 +79,9 @@ The chart is in `data/regime_timeline.html`.
 
 ## Sector returns in the month after each regime reading
 
-{display.null_statement(result.regime_response, "regime")}
+{display.SAME_CLOSE_NOTE}
+
+{display.null_statement(result.regime_response, result.robustness, "regime")}
 
 {display.chance_note(result.regime_response, "regime")}
 
@@ -87,8 +95,13 @@ The chart is in `data/regime_timeline.html`.
 
 {markdown(display.joint_tests(of(result.joint_tests, study.MAIN)))}
 
-Regimes and rules are fixed in PREREGISTRATION.md. The wider of two intervals is shown: clustered
-by month, or by month and sector. The joint tests cluster by month.
+{display.CLUSTER_NOTE}
+
+### Check: trading at the next day's close
+
+{timing("regime", regimes)}
+
+{markdown(display.joint_tests(of(result.joint_tests, study.NEXT)))}
 
 ### Spread of outcomes by regime
 
@@ -99,7 +112,7 @@ by month, or by month and sector. The joint tests cluster by month.
 This check was added after the first results. The 2001 start stays the main result. It moved
 {moved["primary"]["months_moved"]} of {moved["primary"]["months"]} primary months to another regime
 ({moved["secondary"]["months_moved"]} of {moved["secondary"]["months"]} secondary), and added no
-return observations. {len(changes)} of {len(result.robustness)} conclusions changed.
+return observations. {len(changes)} of {compared} conclusions changed.
 
 {markdown(changes) if len(changes) else ""}
 
@@ -119,6 +132,8 @@ windows do not overlap, which is the real amount of evidence behind each average
 {markdown(display.effective_counts(result.event_response, events))}
 
 ## Sector returns after each event
+
+{display.SAME_CLOSE_NOTE} {timing("event", events)}
 
 {power}
 
@@ -152,6 +167,14 @@ one-way turnover.
 {markdown(display.references(result.references))}
 
 {display.METRIC_NOTE}
+
+## Execution timing
+
+{display.TIMING_NOTE}
+
+{markdown(display.timing_gap(result.references, ["portfolio", "panel"]))}
+
+Neither portfolio holds shorts. {display.short_note(costs)}
 
 ## Calendar-year returns before costs
 

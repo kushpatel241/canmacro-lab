@@ -29,7 +29,9 @@ The chart is in `data/regime_timeline.html`.
 
 ## Sector returns in the month after each regime reading
 
-**At this sample size, effects of a plausible magnitude are undetectable.** To be found 80% of the time, a sector would have to beat or trail XIC by at least **0.80% a month (10% a year)** in the best-measured case and **3.62% a month (53% a year)** in the worst. Of 12 primary-panel regime results, none is distinguishable from zero. That reflects the size of the sample. It is not evidence that the regime has no effect.
+**Execution:** these returns start at the close of the signal day (`same_close`), so they assume execution in the closing auction on the signal date.
+
+**At this sample size, effects of a plausible magnitude are undetectable.** To be found 80% of the time, a sector would have to beat or trail XIC by at least **0.80% a month (10% a year)** in the best-measured case and **3.62% a month (53% a year)** in the worst. Of 12 primary-panel regime results, none is distinguishable from zero when bought at the signal day's close, and **1 is at the next day's close, which governs**. Luck alone would produce about 0.6. That reflects the size of the sample. It is not evidence that the regime has no effect.
 
 Of the regime results with an interval, the interval excludes zero for 0 of 12 in the primary panel and 1 of 16 in the secondary panel. About 1 in 20 would do so by luck alone if no relationship existed, so isolated findings are weak evidence.
 
@@ -56,12 +58,12 @@ Of the regime results with an interval, the interval excludes zero for 0 of 12 i
 
 The first table gives every sector the same response, so it shows only whether the *average* sector beats XIC in a regime. Opposite responses cancel in it: if energy gains while financials lose, it sees nothing. The test that **no sector's excess return depends on the regime** lets each sector respond in its own way, so nothing cancels. That is the one that bears on this project's question. Its detectable size is a typical effect spread across all sectors and regimes. An effect confined to a volatile sector, such as energy, would have to be larger.
 
-| Regime | Primary: average sector | Primary: months | Primary: result | Primary: detectable gap | Primary: wider interval from | Secondary: average sector | Secondary: months | Secondary: result | Secondary: detectable gap | Secondary: wider interval from |
+| Regime | Primary: average sector | Primary: months | Primary: result | Primary: detectable gap | Primary: sector-clustered interval (unreliable, 3 clusters) | Secondary: average sector | Secondary: months | Secondary: result | Secondary: detectable gap | Secondary: sector-clustered interval (unreliable, 4 clusters) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Growth+ / Inflation- | -0.17% (-1.18 to +0.85) | 61 | not distinguishable from zero in this sample | 1.27% a month (16% a year) | clustering by month and sector | -0.21% (-0.96 to +0.53) | 45 | not distinguishable from zero in this sample | 0.97% a month (12% a year) | clustering by month and sector |
-| Growth+ / Inflation+ | +0.24% (-1.08 to +1.55) | 77 | not distinguishable from zero in this sample | 1.64% a month (22% a year) | clustering by month and sector | +0.35% (-0.74 to +1.45) | 49 | not distinguishable from zero in this sample | 1.43% a month (19% a year) | clustering by month and sector |
-| Growth- / Inflation+ | +0.06% (-3.49 to +3.61) | 40 | not distinguishable from zero in this sample | 4.42% a month (68% a year) | clustering by month and sector | -0.06% (-2.18 to +2.07) | 29 | not distinguishable from zero in this sample | 2.78% a month (39% a year) | clustering by month and sector |
-| Growth- / Inflation- | +0.14% (-0.34 to +0.62) | 73 | not distinguishable from zero in this sample | 0.69% a month (9% a year) | clustering by month | -0.14% (-0.53 to +0.25) | 55 | not distinguishable from zero in this sample | 0.56% a month (7% a year) | clustering by month |
+| Growth+ / Inflation- | -0.17% (-0.68 to +0.35) | 61 | not distinguishable from zero in this sample | 0.73% a month (9% a year) | -1.18 to +0.85 | -0.21% (-0.66 to +0.24) | 45 | not distinguishable from zero in this sample | 0.64% a month (8% a year) | -0.96 to +0.53 |
+| Growth+ / Inflation+ | +0.24% (-0.34 to +0.81) | 77 | not distinguishable from zero in this sample | 0.83% a month (10% a year) | -1.08 to +1.55 | +0.35% (-0.23 to +0.94) | 49 | not distinguishable from zero in this sample | 0.84% a month (11% a year) | -0.74 to +1.45 |
+| Growth- / Inflation+ | +0.06% (-0.93 to +1.05) | 40 | not distinguishable from zero in this sample | 1.41% a month (18% a year) | -3.49 to +3.61 | -0.06% (-0.81 to +0.70) | 29 | not distinguishable from zero in this sample | 1.08% a month (14% a year) | -2.18 to +2.07 |
+| Growth- / Inflation- | +0.14% (-0.34 to +0.62) | 73 | not distinguishable from zero in this sample | 0.69% a month (9% a year) | undefined | -0.14% (-0.53 to +0.25) | 55 | not distinguishable from zero in this sample | 0.56% a month (7% a year) | undefined |
 
 | Null hypothesis | Panel | F | p-value | Result | Typical effect detectable |
 | --- | --- | --- | --- | --- | --- |
@@ -70,8 +72,22 @@ The first table gives every sector the same response, so it shows only whether t
 | The average sector's excess return is the same in every regime | Secondary | 0.84 (3, 177) | 0.471 | not rejected | 0.45% a month (6% a year) |
 | No sector's excess return depends on the regime | Secondary | 0.96 (12, 177) | 0.491 | not rejected | 0.49% a month (6% a year) |
 
-Regimes and rules are fixed in PREREGISTRATION.md. The wider of two intervals is shown: clustered
-by month, or by month and sector. The joint tests cluster by month.
+Results use standard errors clustered by month: 251 clusters in the primary panel and 178 in the secondary are enough. The sector-clustered interval, clustered by month and sector, is a conservative sensitivity. It is unreliable, because three or four sectors are far fewer clusters than the method needs, and it decides nothing. Where it is undefined, the estimated variance was not positive, which is a symptom of the same problem. The joint tests cluster by month. PREREGISTRATION.md records when and why month clustering became the primary choice.
+
+### Check: trading at the next day's close
+
+Waiting for the next day's close (`next_close`) changes 1 of 28 regime conclusions. Where they differ, the next-close result governs.
+
+| Condition | Sector | Months ahead | Panel | Main result | Next close (governs) |
+| --- | --- | --- | --- | --- | --- |
+| Growth- / Inflation+ | Materials (XMA) | 1 | Primary | +1.91% (-0.34 to +4.37): not distinguishable from zero in this sample | +2.49% (+0.10 to +5.17): above zero in this sample |
+
+| Null hypothesis | Panel | F | p-value | Result | Typical effect detectable |
+| --- | --- | --- | --- | --- | --- |
+| The average sector's excess return is the same in every regime | Primary | 0.15 (3, 250) | 0.931 | not rejected | 0.52% a month (6% a year) |
+| No sector's excess return depends on the regime | Primary | 0.89 (9, 250) | 0.533 | not rejected | 0.54% a month (7% a year) |
+| The average sector's excess return is the same in every regime | Secondary | 0.73 (3, 177) | 0.536 | not rejected | 0.45% a month (6% a year) |
+| No sector's excess return depends on the regime | Secondary | 1.26 (12, 177) | 0.245 | not rejected | 0.49% a month (6% a year) |
 
 ### Spread of outcomes by regime
 
@@ -113,9 +129,9 @@ This check was added after the first results. The 2001 start stays the main resu
 (22 of 179 secondary), and added no
 return observations. 1 of 28 conclusions changed.
 
-| Regime | Sector | Panel | 2001 baseline (main) | 1986 baseline (check) |
-| --- | --- | --- | --- | --- |
-| Growth+ / Inflation- | Financials (XFN) | Secondary | +0.75% (+0.15 to +1.35): above zero in this sample | +0.64% (-0.08 to +1.37): not distinguishable from zero in this sample |
+| Condition | Sector | Months ahead | Panel | Main result | 1986 baseline (check) |
+| --- | --- | --- | --- | --- | --- |
+| Growth+ / Inflation- | Financials (XFN) | 1 | Secondary | +0.75% (+0.15 to +1.35): above zero in this sample | +0.64% (-0.08 to +1.37): not distinguishable from zero in this sample |
 
 | Null hypothesis | Panel | F | p-value | Result | Typical effect detectable |
 | --- | --- | --- | --- | --- | --- |
@@ -191,13 +207,19 @@ windows do not overlap, which is the real amount of evidence behind each average
 
 ## Sector returns after each event
 
-**1 month ahead.** **At this sample size, most effects of a plausible magnitude are undetectable.** To be found 80% of the time, a sector would have to beat or trail XIC by at least **0.94% a month (12% a year)** in the best-measured case and **16.72% a month (539% a year)** in the worst. Of 27 primary-panel event results, none is distinguishable from zero. That reflects the size of the sample. It is not evidence that the event has no effect.
+**Execution:** these returns start at the close of the signal day (`same_close`), so they assume execution in the closing auction on the signal date. Waiting for the next day's close (`next_close`) changes 1 of 280 event conclusions. Where they differ, the next-close result governs.
 
-**3 months ahead.** **At this sample size, most effects of a plausible magnitude are undetectable.** To be found 80% of the time, a sector would have to beat or trail XIC by at least **1.28% over 3 months (5% a year)** in the best-measured case and **12.71% over 3 months (61% a year)** in the worst. Of 24 primary-panel event results, none is distinguishable from zero. That reflects the size of the sample. It is not evidence that the event has no effect.
+| Condition | Sector | Months ahead | Panel | Main result | Next close (governs) |
+| --- | --- | --- | --- | --- | --- |
+| Canadian CPI year-over-year crosses above 3% | Materials (XMA) | 1 | Primary | -3.96% (-9.07 to +0.18): not distinguishable from zero in this sample | -4.79% (-9.64 to -0.41): below zero in this sample |
 
-**6 months ahead.** **At this sample size, most effects of a plausible magnitude are undetectable.** To be found 80% of the time, a sector would have to beat or trail XIC by at least **2.56% over 6 months (5% a year)** in the best-measured case and **16.71% over 6 months (36% a year)** in the worst. Of 21 primary-panel event results, none is distinguishable from zero. That reflects the size of the sample. It is not evidence that the event has no effect.
+**1 month ahead.** **At this sample size, most effects of a plausible magnitude are undetectable.** To be found 80% of the time, a sector would have to beat or trail XIC by at least **0.94% a month (12% a year)** in the best-measured case and **16.72% a month (539% a year)** in the worst. Of 27 primary-panel event results, none is distinguishable from zero when bought at the signal day's close, and **1 is at the next day's close, which governs**. Luck alone would produce about 1.4. That reflects the size of the sample. It is not evidence that the event has no effect.
 
-**12 months ahead.** **At this sample size, most effects of a plausible magnitude are undetectable.** To be found 80% of the time, a sector would have to beat or trail XIC by at least **3.43% a year** in the best-measured case and **37.16% a year** in the worst. Of 21 primary-panel event results, none is distinguishable from zero. That reflects the size of the sample. It is not evidence that the event has no effect.
+**3 months ahead.** **At this sample size, most effects of a plausible magnitude are undetectable.** To be found 80% of the time, a sector would have to beat or trail XIC by at least **1.28% over 3 months (5% a year)** in the best-measured case and **12.71% over 3 months (61% a year)** in the worst. Of 24 primary-panel event results, none is distinguishable from zero when bought at the signal day's close, and **none is at the next day's close, which governs**. Luck alone would produce about 1.2. That reflects the size of the sample. It is not evidence that the event has no effect.
+
+**6 months ahead.** **At this sample size, most effects of a plausible magnitude are undetectable.** To be found 80% of the time, a sector would have to beat or trail XIC by at least **2.56% over 6 months (5% a year)** in the best-measured case and **16.71% over 6 months (36% a year)** in the worst. Of 21 primary-panel event results, none is distinguishable from zero when bought at the signal day's close, and **none is at the next day's close, which governs**. Luck alone would produce about 1.1. That reflects the size of the sample. It is not evidence that the event has no effect.
+
+**12 months ahead.** **At this sample size, most effects of a plausible magnitude are undetectable.** To be found 80% of the time, a sector would have to beat or trail XIC by at least **3.43% a year** in the best-measured case and **37.16% a year** in the worst. Of 21 primary-panel event results, none is distinguishable from zero when bought at the signal day's close, and **none is at the next day's close, which governs**. Luck alone would produce about 1.1. That reflects the size of the sample. It is not evidence that the event has no effect.
 
 Of the event results with an interval, the interval excludes zero for 0 of 93 in the primary panel and 3 of 96 in the secondary panel. About 1 in 20 would do so by luck alone if no relationship existed, so isolated findings are weak evidence.
 

@@ -15,14 +15,21 @@ conditions, and does that relationship survive honest testing?
 
 **At this sample size, effects of a plausible magnitude are undetectable.** To be found 80% of the
 time, a sector would have to beat or trail XIC by 0.80% to 3.62% a month, depending on the sector
-and regime. Compounded, that is 10% to 53% a year. None of the 12 regime results in the primary
-panel is distinguishable from zero.
+and regime. Compounded, that is 10% to 53% a year.
+
+Of the 12 regime results in the primary panel, none is distinguishable from zero when the sector is
+bought at the signal day's close. **One is when it is bought at the next day's close, the execution
+mode that governs:** materials in Growth-/Inflation+, +2.49% a month (95% interval +0.10 to +5.17,
+40 months). Luck alone would produce about 0.6 in 12, the interval barely excludes zero, and moving
+the purchase by one day is enough to make the result appear or disappear. It is not treated as a
+finding.
 
 This does not show that regimes have no effect on sectors. It shows that 21 years of data are too
 few to tell, one sector and regime at a time. A single joint test across all sectors and regimes is
-more sensitive, and it does not reject "no sector's excess return depends on the regime" either
-(p = 0.68). It would usually find effects of about 0.5% a month (7% a year) if they were spread
-across sectors. An effect confined to a volatile sector, such as energy, would have to be larger.
+more sensitive, and it does not reject "no sector's excess return depends on the regime" either (p =
+0.68, or 0.53 with next-day execution). It would usually find effects of about 0.5% a month (7% a
+year) if they were spread across sectors. An effect confined to a volatile sector, such as energy,
+would have to be larger.
 
 ## What this project does not claim
 
@@ -216,11 +223,16 @@ Two pooled regressions of monthly excess returns sit beside the separate results
 - **Joint test.** Each sector may respond in its own way, and one test asks whether any of them
   depends on the regime. This is the one that bears on the project's question.
 
-Errors in the pooled model are clustered by month, and by month and sector. With three or four
-sectors, the second has only two or three degrees of freedom, so the wider of the two intervals is
-reported. As a result, the pooled model does not detect smaller effects than the separate tests in
-every regime. The joint test clusters by month. On simulated data with no effect it wrongly rejected
-6% (primary) and 8% (secondary) of the time, against 5% intended.
+Standard errors are clustered by month. There are 251 months in the primary panel and 178 in the
+secondary, which is enough. An interval clustered by month and sector is shown beside it as a
+conservative sensitivity, labelled unreliable: three or four sectors are far fewer clusters than the
+method needs. It decides nothing.
+
+The joint test is slightly liberal. On simulated data with no effect it wrongly rejected 6%
+(primary) and 8% (secondary) of the time, against 5% intended. **This makes the null more
+convincing, not less:** a test that rejects too easily and still does not reject is stronger
+evidence than a correctly sized one would be. It does not add power, though. Effects smaller than
+the detectable size would still usually be missed.
 
 ### Does the 2001 starting point matter?
 
@@ -232,17 +244,31 @@ was fixed in advance and what was added after the first results.
 
 ## Backtest engine
 
-- **Timing.** Weights use what was known at a day's close, and are moved forward one trading day
-  before they touch a return. The engine assumes trades at that same close, which is slightly
-  optimistic: a real order would fill a little later.
-- **Rebalancing.** Monthly, for the first trading day of the month. Weights drift in between.
+- **Timing.** Weights use what was known at a day's close. `execution_timing` in
+  `config/costs.yaml` sets when they are traded:
+  - `next_close` trades at the next day's close and governs every result. It is the only mode
+    accepted for price signals such as moving averages, RSI and momentum, because those are computed
+    from the close itself.
+  - `same_close` assumes execution in the closing auction on the signal date. It is permitted only
+    for macro signals, and is always labelled.
+- **Why macro signals also default to `next_close`.** Most regime inputs are published well before
+  the month-end close: CPI after 30 days, the credit spread after 20, unemployment after 15, oil
+  after 8. The exception is the term spread, which uses the month-end day's own bond yields. Using
+  the previous day's yields instead would change 1 of 252 regime readings (October 2018).
+- **Both modes are reported for every headline backtest**, over the same days. For equal-weight
+  sectors, `same_close` adds 0.07 points a year on the primary panel and 0.08 on the secondary. For
+  XIC bought and held there is no difference. The regime and event tables measure returns from the
+  signal day's close; waiting a day changes 1 of 28 regime conclusions and 1 of 280 for events.
+- **Rebalancing.** Monthly, at the close of the first trading day under `next_close`, or at the
+  previous close under `same_close`. Weights drift in between.
 - **Weights** must add up to 1 with cash, within 1e-8. Gross exposure above 100% is refused, not
   scaled down.
 - **Costs.** 10 basis points per unit of one-way turnover, including the first purchase, and 1.0% a
   year on the value of short positions. Gross and net results always appear together.
 - **Cash** earns the Bank of Canada overnight target divided by 252, which approximates overnight
-  compounding. That includes cash raised by shorting, as for an institution. A retail investor
-  would usually earn less on it.
+  compounding. Cash raised by shorting earns nothing by default, as in most retail accounts.
+  `short_rebate_share` can raise that, up to the full rate an institution might get, which flatters
+  strategies that short. No portfolio here shorts yet.
 - **Metrics.** Volatility, Sharpe and Sortino are annualized with the square root of 252. CAGR uses
   calendar time. Maximum drawdown is measured on the net series. Hit rate is the share of full
   calendar months with a higher net return than XIC.

@@ -40,14 +40,23 @@ def test_pooled_effects_match_a_direct_calculation() -> None:
     assert centred.mean().abs().max() < 1e-12
 
 
-def test_the_wider_interval_is_always_the_one_reported() -> None:
+def test_month_clustering_decides_and_sector_clustering_is_only_reported() -> None:
+    undefined = 0
     for seed in range(8):
         excess, regime = _panel(seed=seed)
         for effect in pooled.estimate(excess, regime, 1).effects:
-            narrowest = 1.9699 * effect.error_month
-            assert effect.high - effect.value >= narrowest * 0.999
-            if not np.isnan(effect.error_both):
-                assert effect.high - effect.value >= 4.3026 * effect.error_both * 0.999
+            assert effect.high - effect.value == pytest.approx(
+                1.9699 * effect.error_month, rel=1e-3
+            )
+            assert effect.detectable == pytest.approx(2.812 * effect.error_month, rel=1e-3)
+            assert effect.sector_clusters == 3
+            if np.isnan(effect.error_both):
+                undefined += 1
+                assert np.isnan(effect.low_both)
+            else:
+                reach = effect.high_both - effect.value
+                assert reach == pytest.approx(4.3027 * effect.error_both, rel=1e-3)
+    assert undefined < 32
 
 
 def test_opposite_responses_cancel_in_the_pooled_model_but_not_in_the_joint_test() -> None:

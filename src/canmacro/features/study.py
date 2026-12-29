@@ -4,6 +4,7 @@ import datetime as dt
 import hashlib
 import json
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -18,8 +19,9 @@ from canmacro.features.response import Estimate, Response
 
 RESULTS = ROOT / "data" / "results"
 PANELS = ("primary", "secondary")
-MAIN, CHECK = "2001 baseline", "1986 baseline"
 Key = tuple[str, int, str]  # regime or event id, horizon in months, sector
+MAIN, CHECK, NEXT = "2001 baseline", "1986 baseline", "next close"
+Cells = dict[str, dict[Key, Response]]  # by panel
 
 
 @dataclass(frozen=True)
@@ -33,7 +35,7 @@ class Study:
     event_response: pd.DataFrame
     pooled_effects: pd.DataFrame  # one effect per regime, shared by all sectors
     joint_tests: pd.DataFrame
-    robustness: pd.DataFrame  # every regime result under both z-score baselines
+    robustness: pd.DataFrame  # every result beside the same one under each check
     references: pd.DataFrame  # benchmark and equal-weight portfolio metrics
     calendar_years: pd.DataFrame
     meta: dict[str, object]
@@ -186,17 +188,24 @@ def measure_events(
     return results
 
 
-def compare_baselines(main: RegimeResults, check: RegimeResults) -> pd.DataFrame:
-    """Each regime result under both z-score baselines, and whether its conclusion changed."""
+def compare(check: str, kind: str, main: Cells, other: Cells) -> pd.DataFrame:
+    """Each main result beside the same one under a check, and whether its conclusion changed."""
     rows = []
     for panel in PANELS:
-        ours, theirs = main.cells[panel], check.cells[panel]
+        ours, theirs = main[panel], other[panel]
         for key in dict.fromkeys([*ours, *theirs]):
-            line: dict[str, object] = {"id": key[0], "sector": key[2], "panel": panel}
+            line: dict[str, object] = {
+                "check": check,
+                "kind": kind,
+                "id": key[0],
+                "horizon_months": key[1],
+                "sector": key[2],
+                "panel": panel,
+            }
             for name, found in (("main", ours.get(key)), ("check", theirs.get(key))):
-                line[f"{name}_months"] = found.count if found else 0
+                line[f"{name}_count"] = found.count if found else 0
                 line |= _estimate(f"{name}_excess", found.excess) if found else {}
-                line[f"{name}_verdict"] = found.verdict if found else "no months"
+                line[f"{name}_verdict"] = found.verdict if found else "no observations"
             line["changed"] = line["main_verdict"] != line["check_verdict"]
             rows.append(line)
     return pd.DataFrame(rows)
@@ -219,9 +228,31 @@ def run(
     episodes = {
         e.id: events.detect(e, config.events, macro, specs, days) for e in config.events.events
     }
-    main = measure_regimes(config, months, prices, resamples, MAIN)
-    check = measure_regimes(config, months_check, prices, resamples, CHECK)
-    by_event = measure_events(config, episodes, prices, resamples)
+    # The main study earns returns from the signal day's own close. This check waits a day: each
+    # date is given the next trading day's price, so windows start and end one day later.
+    delayed = prices.shift(-1).iloc[:-1]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        by_regime = [
+            pool.submit(measure_regimes, config, m, p, resamples, name)
+            for m, p, name in (
+                (months, prices, MAIN),
+                (months_check, prices, CHECK),
+                (months, delayed, NEXT),
+            )
+        ]
+        after = [
+            pool.submit(measure_events, config, episodes, p, resamples) for p in (prices, delayed)
+        ]
+        main, check, regimes_next = (f.result() for f in by_regime)
+        by_event, events_next = (f.result() for f in after)
+    robustness = pd.concat(
+        [
+            compare(CHECK, "regime", main.cells, check.cells),
+            compare(NEXT, "regime", main.cells, regimes_next.cells),
+            compare(NEXT, "event", by_event, events_next),
+        ],
+        ignore_index=True,
+    )
     portfolios, calendar_years = references.run(
         config, prices, macro[config.costs.risk_free_series]
     )
@@ -260,6 +291,7 @@ def run(
         "costs": {
             "transaction_bps": config.costs.transaction_cost_bps,
             "borrow_percent": 100 * config.costs.borrow_cost_annual,
+            "short_rebate_percent": 100 * config.costs.short_rebate_share,
         },
         "current": {
             "month": f"{months.index[-1]:%Y-%m}",
@@ -273,9 +305,9 @@ def run(
         pd.DataFrame(listed),
         _table(main.cells),
         _table(by_event),
-        pd.DataFrame(main.effects + check.effects),
-        pd.DataFrame(main.tests + check.tests),
-        compare_baselines(main, check),
+        pd.DataFrame(main.effects + check.effects + regimes_next.effects),
+        pd.DataFrame(main.tests + check.tests + regimes_next.tests),
+        robustness,
         portfolios,
         calendar_years,
         meta,

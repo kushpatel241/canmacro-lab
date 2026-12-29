@@ -84,8 +84,9 @@ def forward_returns(prices: pd.DataFrame, starts: pd.DatetimeIndex, months: int)
 
 def next_month_returns(prices: pd.DataFrame, month_ends: pd.DatetimeIndex) -> pd.DataFrame:
     """Percent return over the month after each month-end. The last month-end has none."""
-    at_ends = prices.loc[month_ends]
-    following = 100 * (at_ends.shift(-1) / at_ends - 1)
+    # Prices moved by a day end a day sooner, so the last month-end may have none yet.
+    at_ends = prices.loc[month_ends[month_ends <= prices.index[-1]]]
+    following: pd.DataFrame = 100 * (at_ends.shift(-1) / at_ends - 1)
     return following.iloc[:-1]
 
 

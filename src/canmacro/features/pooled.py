@@ -8,6 +8,10 @@ Two models are reported, because they answer different questions.
 2. The joint test gives each sector its own effect in each regime, and asks in one test whether
    any sector's excess return depends on the regime. Nothing cancels.
 
+Standard errors are clustered by month, of which there are 251 or 178. Clustering by sector too
+rests on three or four clusters, far below what cluster-robust inference needs, so it is reported
+as a sensitivity and decides nothing.
+
 `config/regimes.yaml` defines the regimes. PREREGISTRATION.md fixes the rules used here.
 """
 
@@ -32,12 +36,15 @@ class Effect:
     regime: str
     months: int
     value: float
-    low: float
+    low: float  # 95% interval clustered by month: the primary result
     high: float
-    error_month: float  # standard error clustered by month
-    error_both: float  # clustered by month and sector; NaN when the estimate is undefined
+    error_month: float
     detectable: float
-    basis: str  # which clustering gave the interval
+    # Sensitivity only: clustered by month and sector. NaN when the variance is undefined.
+    error_both: float
+    low_both: float
+    high_both: float
+    sector_clusters: int
 
     @property
     def verdict(self) -> str:
@@ -144,12 +151,8 @@ def estimate(excess: pd.DataFrame, regime: pd.Series, seed: int) -> Pooled:
         error_month = float(np.sqrt(by_month.cov_params()[i, i]))
         both = float(by_both.cov_params()[i, i])
         error_both = float(np.sqrt(both)) if both > 0 else float("nan")
-        # The wider interval is the one reported, whichever clustering it comes from.
-        options = [(error_month, months - 1, "month")]
-        if both > 0:
-            options.append((error_both, sectors - 1, "month and sector"))
-        error, freedom, basis = max(options, key=lambda o: o[0] * stats.t.ppf(0.975, o[1]))
-        reach = error * float(stats.t.ppf(1 - ALPHA / 2, freedom))
+        reach = error_month * float(stats.t.ppf(1 - ALPHA / 2, months - 1))
+        reach_both = error_both * float(stats.t.ppf(1 - ALPHA / 2, sectors - 1))
         effects.append(
             Effect(
                 name,
@@ -158,9 +161,11 @@ def estimate(excess: pd.DataFrame, regime: pd.Series, seed: int) -> Pooled:
                 value - reach,
                 value + reach,
                 error_month,
+                error_month * _multiplier(months - 1),
                 error_both,
-                error * _multiplier(freedom),
-                basis,
+                value - reach_both,
+                value + reach_both,
+                sectors,
             )
         )
     count = len(ids)

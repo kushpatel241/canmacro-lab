@@ -15,10 +15,13 @@ assert isinstance(costs, dict)
 st.table(display.references(found.references), hide_index=True)
 st.caption(
     f"Net figures charge {costs['transaction_bps']:.0f} basis points per unit of one-way turnover. "
-    f"Shorts would pay {costs['borrow_percent']:.1f}% a year; neither portfolio has any. "
+    f"Neither portfolio holds shorts. {display.short_note(costs)} "
     "Equal-weight sectors rebalance on the first trading day of each month."
 )
 st.caption(display.METRIC_NOTE)
+st.subheader("Does execution timing matter?")
+st.markdown(display.TIMING_NOTE)
+st.table(display.timing_gap(found.references, ["portfolio", "panel"]), hide_index=True)
 st.subheader("Calendar-year returns before costs")
 st.dataframe(found.calendar_years.set_index("year").style.format("{:.1f}%"))
 page.end()

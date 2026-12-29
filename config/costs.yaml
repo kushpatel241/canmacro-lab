@@ -2,6 +2,18 @@
 transaction_cost_bps: 10.0  # per unit of one-way turnover, on the sum of absolute weight changes
 transaction_cost_bps_range: [0.0, 50.0]  # Strategy Lab slider limits
 borrow_cost_annual: 0.01  # accrued daily on absolute short notional
+# Share of the risk-free rate earned on the proceeds of short sales. 0 is what most retail
+# accounts get; 1 is the full institutional rebate, which flatters any strategy that shorts.
+short_rebate_share: 0.0
+# When a signal known at one day's close is traded. next_close waits for the next day's close.
+# same_close assumes the closing auction on the signal date. A price signal cannot use it,
+# because it is computed from that close. Every headline backtest reports both modes, and the
+# mode named here is the one that governs.
+execution_timing:
+  price: next_close  # no other value is accepted
+  # same_close is allowed here. next_close is used because the regime's bond yields are the
+  # month-end day's own, so the last piece of the regime arrives with the close.
+  macro: next_close
 max_gross_exposure: 1.0
 trading_days_per_year: 252
 risk_free_series: boc_policy_rate  # daily rate = annual / 252; cash earns this too
