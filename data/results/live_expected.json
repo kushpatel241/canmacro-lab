@@ -1,0 +1,16 @@
+{
+  "strategy_id": "a578d663f475",
+  "fixed_on": "2026-12-29",
+  "prediction": "within noise",
+  "panel": "primary",
+  "backtest_from": "2006-01-03",
+  "backtest_to": "2026-12-24",
+  "yearly_gap": -0.6186,
+  "years_to_detect": null,
+  "detectable_gap": 16.6,
+  "active_share": 30.85,
+  "block_days": 140.5,
+  "resamples": 10000,
+  "seed": 42,
+  "input_hash": "4f6f3683e021"
+}

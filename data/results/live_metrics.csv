@@ -1,0 +1,37 @@
+sample,portfolio,costs,cagr,volatility,sharpe,sortino,max_drawdown,calmar,hit_rate,turnover,cost_bps,panel
+First 60 months,Strategy,gross,5.2603,24.8029,0.2313,0.3114,-51.0647,0.103,38.9831,5.4454,0.0,primary
+First 60 months,XIC buy and hold,gross,5.904,22.1922,0.2582,0.3486,-48.2307,0.1224,,0.2004,0.0,primary
+First 60 months,Equal-weight sectors,gross,8.9355,27.2213,0.3602,0.4924,-53.3477,0.1675,54.2373,0.5922,0.0,primary
+First 60 months,Strategy,net,4.6881,24.8112,0.2093,0.2815,-51.2602,0.0915,45.7627,5.4454,54.4545,primary
+First 60 months,XIC buy and hold,net,5.8828,22.1919,0.2573,0.3474,-48.2307,0.122,,0.2004,2.0036,primary
+First 60 months,Equal-weight sectors,net,8.871,27.2205,0.3581,0.4894,-53.3628,0.1662,54.2373,0.5922,5.9217,primary
+Later months,Strategy,gross,9.1801,17.9948,0.4902,0.67,-37.2117,0.2467,36.1257,3.2226,0.0,primary
+Later months,XIC buy and hold,gross,9.3271,14.4089,0.5811,0.7946,-37.2117,0.2506,,0.0,0.0,primary
+Later months,Equal-weight sectors,gross,8.4273,18.7107,0.4415,0.6053,-47.5017,0.1774,42.9319,0.4214,0.0,primary
+Later months,Strategy,net,8.8285,17.9992,0.4722,0.6449,-37.2117,0.2372,41.3613,3.2226,32.2255,primary
+Later months,XIC buy and hold,net,9.3271,14.4089,0.5811,0.7946,-37.2117,0.2506,,0.0,0.0,primary
+Later months,Equal-weight sectors,net,8.3817,18.7102,0.4392,0.6022,-47.6734,0.1758,42.9319,0.4214,4.2136,primary
+Whole period,Strategy,gross,8.2342,19.8292,0.4078,0.5541,-51.0647,0.1612,36.8,3.7516,0.0,primary
+Whole period,XIC buy and hold,gross,8.5025,16.5973,0.4665,0.6344,-48.2307,0.1763,,0.0477,0.0,primary
+Whole period,Equal-weight sectors,gross,8.5481,21.052,0.4099,0.5612,-53.3477,0.1602,45.6,0.462,0.0,primary
+Whole period,Strategy,net,7.8285,19.8346,0.3887,0.5278,-51.2602,0.1527,42.4,3.7516,37.5158,primary
+Whole period,XIC buy and hold,net,8.4973,16.5972,0.4662,0.634,-48.2307,0.1762,,0.0477,0.4768,primary
+Whole period,Equal-weight sectors,net,8.4979,21.0515,0.4077,0.5582,-53.3628,0.1592,45.6,0.462,4.6201,primary
+First 60 months,Strategy,gross,2.6501,13.2859,0.2025,0.2749,-32.4463,0.0817,33.8983,3.4181,0.0,secondary
+First 60 months,XIC buy and hold,gross,7.2342,11.7926,0.5845,0.8155,-21.7707,0.3323,,0.2,0.0,secondary
+First 60 months,Equal-weight sectors,gross,2.7457,14.2741,0.2045,0.2835,-30.9847,0.0886,30.5085,0.5709,0.0,secondary
+First 60 months,Strategy,net,2.2995,13.2951,0.1766,0.2395,-32.8552,0.07,38.9831,3.4181,34.1813,secondary
+First 60 months,XIC buy and hold,net,7.2127,11.7921,0.5828,0.8131,-21.7707,0.3313,,0.2,2.0003,secondary
+First 60 months,Equal-weight sectors,net,2.687,14.2739,0.2005,0.2779,-31.0253,0.0866,30.5085,0.5709,5.7091,secondary
+Later months,Strategy,gross,15.6195,19.4394,0.739,1.0185,-37.2117,0.4197,41.5254,3.3575,0.0,secondary
+Later months,XIC buy and hold,gross,12.0027,15.2023,0.6867,0.9332,-37.2117,0.3226,,0.0,0.0,secondary
+Later months,Equal-weight sectors,gross,13.4989,16.9495,0.7112,0.9707,-42.5943,0.3169,46.6102,0.4342,0.0,secondary
+Later months,Strategy,net,15.2316,19.442,0.7216,0.9938,-37.2117,0.4093,46.6102,3.3575,33.575,secondary
+Later months,XIC buy and hold,net,12.0027,15.2023,0.6867,0.9332,-37.2117,0.3226,,0.0,0.0,secondary
+Later months,Equal-weight sectors,net,13.4496,16.9489,0.7087,0.9671,-42.596,0.3157,46.6102,0.4342,4.3418,secondary
+Whole period,Strategy,gross,11.093,17.6192,0.5932,0.8152,-37.2117,0.2981,38.9831,3.3779,0.0,secondary
+Whole period,XIC buy and hold,gross,10.3789,14.1497,0.6537,0.8936,-37.2117,0.2789,,0.0671,0.0,secondary
+Whole period,Equal-weight sectors,gross,9.7695,16.1029,0.5584,0.7652,-42.5943,0.2294,41.2429,0.4801,0.0,secondary
+Whole period,Strategy,net,10.7181,17.6234,0.5738,0.7879,-37.2117,0.288,44.0678,3.3779,33.7785,secondary
+Whole period,XIC buy and hold,net,10.3715,14.1496,0.6532,0.893,-37.2117,0.2787,,0.0671,0.6714,secondary
+Whole period,Equal-weight sectors,net,9.7168,16.1024,0.5554,0.761,-42.596,0.2281,41.2429,0.4801,4.8007,secondary

@@ -311,3 +311,18 @@ Fixed here, so that the wording cannot be fitted to the result.
 - **What the answer can show.** Staying inside the range means that the prediction held up. It does not prove
   that the rule has no edge, because a small one would also stay inside. The expected time needed to
   detect an edge as large as the backtest's is published beside it.
+
+### What the backtest showed
+
+Added on 2026-12-29, after the run and before any live signal. `data/live_backtest.md` has every figure.
+
+- **Verdict: the rule fails all three tests on both panels.** Its Sharpe ratio minus XIC's in the later months
+  is -0.11 (-0.37 to +0.14) on the primary panel and +0.03 (-0.33 to +0.37) on the secondary. Neither
+  is distinguishable from zero in this sample. Over the whole primary panel it earned 0.6% a year less than
+  XIC after costs.
+- **Prediction, by the rules above: the live record will track XIC within noise.** After 756 trading days the
+  live portfolio should be worth between 0.76 and 1.46 times as much as XIC.
+- **There is no time to detect.** The backtest has no positive edge to look for.
+- **Added after seeing the result: how weak the test is.** That range is wide. Over three years, only a true lead
+  or shortfall of about 17% a year would break it 80% of the time. So a prediction that holds up is
+  weak evidence, and the page says so. This changes neither the prediction nor the range.

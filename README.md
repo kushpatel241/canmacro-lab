@@ -6,7 +6,8 @@ conditions, and does that relationship survive honest testing?
 > **Not investment advice.** This is a research project. It covers sector ETFs only and
 > recommends nothing.
 
-**Status: Phase 7 of 8 (live paper portfolio) is built. The live record has not started.** The data checks are in
+**Status: Phase 7 of 8 (live paper portfolio) is built. Its rule is fixed
+and its [backtest and prediction](data/live_backtest.md) are published. The live record has not started.** The data checks are in
 [data/verification.md](data/verification.md), the regime and event results in
 [data/regimes_and_events.md](data/regimes_and_events.md), the two reference portfolios in
 [data/reference_portfolios.md](data/reference_portfolios.md), and the first strategy test in
@@ -444,9 +445,11 @@ Signals are read at the last close of each month and traded at the next day's cl
 | Execution | Next day's close | Next day's close, with the same day's close for comparison |
 | Worst fall | Misses falls inside a month | Every day counts |
 
-The gap matters most for the worst fall. Holding all four sectors since 2012, it is -29% in the
-monthly version and -43% in the daily one, because most of the 2020 crash happened inside a month. The value
-of that portfolio on trade days is the same in both.
+**Maximum drawdown is understated in the monthly version.** Holding all four sectors since 2012, it is -29%
+in the monthly version and -43% in the daily one, because most of the 2020 crash happened inside a month.
+The page says so on the drawdown chart and above the metrics table, and shows the daily figure beside the
+monthly one for portfolios whose daily result is published. The value of that portfolio on trade days is the
+same in both.
 
 **The page can only answer "fails" or "not validated", never "passes".** A new strategy has no
 registered trials of its own, so its Deflated Sharpe borrows the count of the trials on record. That
@@ -509,9 +512,40 @@ many settings in the app has not passed anything until it is registered and reru
 
 ## Live paper portfolio
 
-One fixed rule is followed on paper, as a research experiment and not a recommendation. The rule is in
-`config/live.yaml`. It must be in the trial registry first, and it cannot change once the record
-has started: a new rule needs a new record.
+One fixed rule is followed on paper, as a research experiment and not a recommendation. **The record does
+not exist to show that the rule works. It exists to show whether a prediction made in advance holds up.**
+
+**The rule**, in `config/live.yaml`: while the regime is Growth+ / Inflation+, hold energy (XEG) and
+materials (XMA) in equal parts. Otherwise hold XIC. It was chosen because it tests this project's own
+question, before its backtest was run. It cannot change once the record has started: a new rule means a new
+record with a new start date.
+
+**What the backtest found** ([full result](data/live_backtest.md)): the rule fails all three tests on both
+panels.
+
+| Panel | Sharpe minus XIC's, later months (95% interval) | p-value | PBO | DSR vs benchmark (N = 20) |
+|---|---|---|---|---|
+| Primary | -0.11 (-0.37 to +0.14) | 0.79 | 0.48 | 0.25 |
+| Secondary | +0.03 (-0.33 to +0.37) | 0.40 | 0.19 | 0.31 |
+
+Both differences are not distinguishable from zero in this sample. Over the whole primary panel the rule
+earned 0.6% a year less than XIC after costs.
+
+**What we therefore expect: the live record will track XIC within noise.** After 756 trading days, about
+three years, the live portfolio should be worth between 0.76 and 1.46 times as much as XIC. That is the
+95% range for chance alone.
+
+- **If it holds,** a null result published in advance will have come true on data that did not exist yet. That
+  is worth more than a good backtest, because nobody could fit it to the answer.
+- **It is a weak test.** Over three years, only a true lead or shortfall of about 17% a year would be
+  likely to break that range.
+- **It may not be a test at all.** Outside its regime the rule holds XIC. If it has held anything else on
+  fewer than 63 days, the answer is "not tested".
+
+How a backtest becomes a prediction was fixed before the run, in [PREREGISTRATION.md](PREREGISTRATION.md),
+section 10.
+
+### How it runs
 
 Each weekday after the close, the [daily job](.github/workflows/daily.yml):
 
@@ -534,8 +568,8 @@ as in the backtest. So the first return belongs to the second trading day after 
 | `portfolio_cumulative`, `benchmark_cumulative` | Value of 1 since the start |
 | `backtest_return` | The same rule rerun on that day's data, revisions included. The gap to `portfolio_return` gives the tracking error, leaving out the opening day |
 
-The page compares the record with the range that 95% of resampled backtests stayed inside.
-`scripts/prepare_live.py` saves that range once, before the first signal, and refuses to change it later.
+`scripts/prepare_live.py` publishes the backtest and the prediction. It refuses to run once a signal
+exists, and a test checks that neither the rule nor the prediction has changed since the first one.
 
 ### How the live record is proven
 
