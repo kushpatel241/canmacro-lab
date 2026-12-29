@@ -25,3 +25,7 @@ mypy==2.5.0
 pandas-stubs==3.1.2.261202
 types-requests==2.33.0.20261030
 types-PyYAML==6.0.12.20261226
+# Editable install of this project itself, last so it resolves against the pins above --
+# `canmacro` (under src/) must be importable. Streamlit Community Cloud installs only from
+# this file; it never runs `pip install -e .` on its own.
+-e .
