@@ -1,0 +1,3 @@
+# Vintages are archived byte for byte; never convert their line endings.
+data/vintages/** -text
+tests/fixtures/** -text

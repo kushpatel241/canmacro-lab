@@ -1,0 +1,13 @@
+.env
+.streamlit/secrets.toml
+data/cache/
+# Embeds vendor prices and CanDeal yields, which may not be redistributed.
+data/series_overview.html
+__pycache__/
+.venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
