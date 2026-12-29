@@ -4,19 +4,21 @@ import datetime as dt
 import hashlib
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from canmacro.backtest import references
 from canmacro.config import ROOT, Config, Panel
 from canmacro.data import DataError
-from canmacro.features import events, regimes, response
+from canmacro.features import events, pooled, regimes, response
 from canmacro.features.response import Estimate, Response
 
 RESULTS = ROOT / "data" / "results"
 PANELS = ("primary", "secondary")
+MAIN, CHECK = "2001 baseline", "1986 baseline"
 Key = tuple[str, int, str]  # regime or event id, horizon in months, sector
 
 
@@ -29,6 +31,11 @@ class Study:
     episodes: pd.DataFrame  # dates of every event
     regime_response: pd.DataFrame
     event_response: pd.DataFrame
+    pooled_effects: pd.DataFrame  # one effect per regime, shared by all sectors
+    joint_tests: pd.DataFrame
+    robustness: pd.DataFrame  # every regime result under both z-score baselines
+    references: pd.DataFrame  # benchmark and equal-weight portfolio metrics
+    calendar_years: pd.DataFrame
     meta: dict[str, object]
 
 
@@ -80,37 +87,42 @@ def input_hash(macro: Mapping[str, pd.Series], prices: pd.DataFrame) -> str:
     return digest.hexdigest()[:12]
 
 
-def run(
-    config: Config, macro: Mapping[str, pd.Series], prices: pd.DataFrame, resamples: int
-) -> Study:
-    specs, sectors, seed = config.series.series, config.sectors, config.costs.random_seed
-    benchmark = sectors.benchmark.ticker
-    days = pd.DatetimeIndex(prices[benchmark].dropna().index)
-    months = regimes.classify(config.regimes, macro, specs, days)
-    episodes = {
-        e.id: events.detect(e, config.events, macro, specs, days) for e in config.events.events
-    }
+@dataclass(frozen=True)
+class RegimeResults:
+    """Everything measured from one regime classification."""
 
-    by_regime: dict[str, dict[Key, Response]] = {}
-    by_event: dict[str, dict[Key, Response]] = {}
-    counts = []
+    counts: list[dict[str, object]]
+    cells: dict[str, dict[Key, Response]]
+    effects: list[dict[str, object]]
+    tests: list[dict[str, object]]
+
+
+def _panel_prices(config: Config, prices: pd.DataFrame, name: str) -> pd.DataFrame:
+    """Prices for one panel, benchmark first."""
+    panel: Panel = getattr(config.sectors.panels, name)
+    window = prices.loc[pd.Timestamp(panel.start) :, config.sectors.panel_tickers(panel)]
+    if window.isna().any(axis=None):
+        raise DataError(f"The {name} panel has missing prices")
+    return window
+
+
+def measure_regimes(
+    config: Config, months: pd.DataFrame, prices: pd.DataFrame, resamples: int, baseline: str
+) -> RegimeResults:
+    """Sector returns after each regime, cell by cell and pooled, on both panels."""
+    seed, results = config.costs.random_seed, RegimeResults([], {}, [], [])
     for name in PANELS:
-        panel: Panel = getattr(sectors.panels, name)
-        start = pd.Timestamp(panel.start)
-        tickers = sectors.panel_tickers(panel)
-        window = prices.loc[start:, tickers]
-        if window.isna().any(axis=None):
-            raise DataError(f"The {name} panel has missing prices")
-
-        ends = pd.DatetimeIndex(months.index[months.index >= start])
+        window = _panel_prices(config, prices, name)
+        benchmark, *tickers = window.columns
+        ends = pd.DatetimeIndex(months.index[months.index >= window.index[0]])
         returns = response.next_month_returns(window, ends)
         label = months["regime"].reindex(returns.index)
-        gaps = {k: returns[k] - returns[benchmark] for k in tickers[1:]}
+        excess = returns[tickers].sub(returns[benchmark], axis=0)
         sample = pd.DatetimeIndex(returns.index).to_period("M")
-        by_regime[name] = {}
+        cells = results.cells.setdefault(name, {})
         for regime in config.regimes.regimes:
             chosen = returns[label == regime.id]
-            counts.append(
+            results.counts.append(
                 {
                     "id": regime.id,
                     "panel": name,
@@ -121,37 +133,98 @@ def run(
                     "last": f"{returns.index[-1]:%Y-%m}",
                 }
             )
-            for ticker in tickers[1:]:
+            for ticker in tickers:
                 if len(chosen):
-                    by_regime[name][regime.id, 1, ticker] = response.measure(
+                    cells[regime.id, 1, ticker] = response.measure(
                         chosen[ticker],
                         chosen[benchmark],
                         sample,
                         1,
-                        response.block_months(gaps[ticker], 1),
+                        response.block_months(excess[ticker], 1),
                         resamples,
                         seed,
                         len(chosen),
                     )
+        fit = pooled.estimate(excess, label, seed)
+        tag = {"baseline": baseline, "panel": name}
+        results.effects.extend(tag | asdict(e) | {"verdict": e.verdict} for e in fit.effects)
+        results.tests.extend(
+            tag | {"test": key} | asdict(test) | {"verdict": test.verdict}
+            for key, test in (("same_for_all", fit.same_for_all), ("any_sector", fit.any_sector))
+        )
+    return results
 
-        by_event[name] = {}
+
+def measure_events(
+    config: Config, episodes: Mapping[str, pd.DatetimeIndex], prices: pd.DataFrame, resamples: int
+) -> dict[str, dict[Key, Response]]:
+    """Sector returns after each event, on both panels."""
+    results: dict[str, dict[Key, Response]] = {}
+    for name in PANELS:
+        window = _panel_prices(config, prices, name)
+        benchmark, *tickers = window.columns
+        ends = regimes.complete_month_ends(pd.DatetimeIndex(window.index))
+        monthly = response.next_month_returns(window, ends)
+        found = results.setdefault(name, {})
         for event, dates in episodes.items():
             for horizon in config.events.horizons_months:
                 known = pd.DatetimeIndex(dates[dates >= window.index[0]])
                 after = response.forward_returns(window, known, horizon)
                 last = window.index[-1] - pd.DateOffset(months=horizon)
                 span = pd.period_range(window.index[0], last, freq="M")
-                for ticker in tickers[1:]:
+                for ticker in tickers:
                     if len(after):
-                        by_event[name][event, horizon, ticker] = response.measure(
+                        found[event, horizon, ticker] = response.measure(
                             after[ticker],
                             after[benchmark],
                             span,
                             horizon,
-                            response.block_months(gaps[ticker], horizon),
+                            response.block_months(monthly[ticker] - monthly[benchmark], horizon),
                             resamples,
-                            seed,
+                            config.costs.random_seed,
                         )
+    return results
+
+
+def compare_baselines(main: RegimeResults, check: RegimeResults) -> pd.DataFrame:
+    """Each regime result under both z-score baselines, and whether its conclusion changed."""
+    rows = []
+    for panel in PANELS:
+        ours, theirs = main.cells[panel], check.cells[panel]
+        for key in dict.fromkeys([*ours, *theirs]):
+            line: dict[str, object] = {"id": key[0], "sector": key[2], "panel": panel}
+            for name, found in (("main", ours.get(key)), ("check", theirs.get(key))):
+                line[f"{name}_months"] = found.count if found else 0
+                line |= _estimate(f"{name}_excess", found.excess) if found else {}
+                line[f"{name}_verdict"] = found.verdict if found else "no months"
+            line["changed"] = line["main_verdict"] != line["check_verdict"]
+            rows.append(line)
+    return pd.DataFrame(rows)
+
+
+def run(
+    config: Config, macro: Mapping[str, pd.Series], prices: pd.DataFrame, resamples: int
+) -> Study:
+    specs, sectors, seed = config.series.series, config.sectors, config.costs.random_seed
+    days = pd.DatetimeIndex(prices[sectors.benchmark.ticker].dropna().index)
+    months = regimes.classify(config.regimes, macro, specs, days)
+    longer = config.regimes.model_copy(
+        update={"zscore_start": config.regimes.robustness_zscore_start}
+    )
+    months_check = regimes.classify(longer, macro, specs, days)
+    # The check may only relabel the main study's months, never add any.
+    if not months.index.isin(months_check.index).all():
+        raise DataError("the baseline check does not cover every month of the main study")
+    months_check = months_check.loc[months.index]
+    episodes = {
+        e.id: events.detect(e, config.events, macro, specs, days) for e in config.events.events
+    }
+    main = measure_regimes(config, months, prices, resamples, MAIN)
+    check = measure_regimes(config, months_check, prices, resamples, CHECK)
+    by_event = measure_events(config, episodes, prices, resamples)
+    portfolios, calendar_years = references.run(
+        config, prices, macro[config.costs.risk_free_series]
+    )
 
     listed = [
         {"id": k, "date": d.date(), "regime": _regime_on(months, d)}
@@ -173,6 +246,21 @@ def run(
             )
             for p in PANELS
         },
+        "baseline_check": {
+            p: {
+                "months_moved": int(
+                    (months["regime"] != months_check["regime"])
+                    .loc[pd.Timestamp(getattr(sectors.panels, p).start) :]
+                    .sum()
+                ),
+                "months": len(months.loc[pd.Timestamp(getattr(sectors.panels, p).start) :]),
+            }
+            for p in PANELS
+        },
+        "costs": {
+            "transaction_bps": config.costs.transaction_cost_bps,
+            "borrow_percent": 100 * config.costs.borrow_cost_annual,
+        },
         "current": {
             "month": f"{months.index[-1]:%Y-%m}",
             "regime": str(months["regime"].iloc[-1]),
@@ -181,10 +269,15 @@ def run(
     }
     return Study(
         months.rename_axis("month_end").reset_index(),
-        pd.DataFrame(counts),
+        pd.DataFrame(main.counts),
         pd.DataFrame(listed),
-        _table(by_regime),
+        _table(main.cells),
         _table(by_event),
+        pd.DataFrame(main.effects + check.effects),
+        pd.DataFrame(main.tests + check.tests),
+        compare_baselines(main, check),
+        portfolios,
+        calendar_years,
         meta,
     )
 
@@ -195,7 +288,18 @@ def _regime_on(months: pd.DataFrame, day: pd.Timestamp) -> str:
     return str(earlier.iloc[-1]) if len(earlier) else "before the first regime"
 
 
-TABLES = ("months", "counts", "episodes", "regime_response", "event_response")
+TABLES = (
+    "months",
+    "counts",
+    "episodes",
+    "regime_response",
+    "event_response",
+    "pooled_effects",
+    "joint_tests",
+    "robustness",
+    "references",
+    "calendar_years",
+)
 
 
 def save(study: Study, folder: Path = RESULTS) -> None:
@@ -210,8 +314,7 @@ def save(study: Study, folder: Path = RESULTS) -> None:
 def load(folder: Path = RESULTS) -> Study:
     if not (folder / "meta.json").exists():
         raise DataError(f"No saved results in {folder}. Run scripts/run_study.py first.")
-    frames = [pd.read_csv(folder / f"{name}.csv") for name in TABLES]
-    frames[0]["month_end"] = pd.to_datetime(frames[0]["month_end"])
+    frames = {name: pd.read_csv(folder / f"{name}.csv") for name in TABLES}
+    frames["months"]["month_end"] = pd.to_datetime(frames["months"]["month_end"])
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
-    months, counts, episodes, regime_response, event_response = frames
-    return Study(months, counts, episodes, regime_response, event_response, meta)
+    return Study(**frames, meta=meta)

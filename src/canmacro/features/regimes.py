@@ -11,7 +11,7 @@ from canmacro.data import DataError, calendar
 MONTHS_PER_YEAR = 12
 
 
-def extended_calendar(days: pd.DatetimeIndex, first: str = "2000-06-01") -> pd.DatetimeIndex:
+def extended_calendar(days: pd.DatetimeIndex, first: pd.Timestamp) -> pd.DatetimeIndex:
     """The master calendar, preceded by ordinary weekdays before the benchmark existed.
 
     Only month-ends are read from the earlier part, to give the z-scores their history.
@@ -105,7 +105,8 @@ def classify(
     days: pd.DatetimeIndex,
 ) -> pd.DataFrame:
     """Growth and inflation scores, regime id and inversion flag at each month-end."""
-    days = extended_calendar(days)
+    # Eight months of run-up, because the oil input compares with six months earlier.
+    days = extended_calendar(days, pd.Timestamp(config.zscore_start) - pd.DateOffset(months=8))
     scores = {}
     for name, components in (
         ("growth", config.composites.growth),

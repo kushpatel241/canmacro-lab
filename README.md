@@ -6,9 +6,23 @@ conditions, and does that relationship survive honest testing?
 > **Not investment advice.** This is a research project. It covers sector ETFs only and
 > recommends nothing.
 
-**Status: Phase 3 of 8 (regimes and events), awaiting confirmation.** The data checks are in
-[data/verification.md](data/verification.md) and the first results in
-[data/regimes_and_events.md](data/regimes_and_events.md). No strategy has been tested yet.
+**Status: Phase 4 of 8 (backtest engine), awaiting confirmation.** The data checks are in
+[data/verification.md](data/verification.md), the regime and event results in
+[data/regimes_and_events.md](data/regimes_and_events.md), and the two reference portfolios in
+[data/reference_portfolios.md](data/reference_portfolios.md). No strategy has been tested yet.
+
+## Main result so far
+
+**At this sample size, effects of a plausible magnitude are undetectable.** To be found 80% of the
+time, a sector would have to beat or trail XIC by 0.80% to 3.62% a month, depending on the sector
+and regime. Compounded, that is 10% to 53% a year. None of the 12 regime results in the primary
+panel is distinguishable from zero.
+
+This does not show that regimes have no effect on sectors. It shows that 21 years of data are too
+few to tell, one sector and regime at a time. A single joint test across all sectors and regimes is
+more sensitive, and it does not reject "no sector's excess return depends on the regime" either
+(p = 0.68). It would usually find effects of about 0.5% a month (7% a year) if they were spread
+across sectors. An effect confined to a volatile sector, such as energy, would have to be larger.
 
 ## What this project does not claim
 
@@ -45,7 +59,7 @@ Then check the data against its sources:
 python scripts/refresh_data.py              # archive new vintages
 python scripts/verify_series.py             # check every series and anchor
 python scripts/validate_equity_series.py    # check the price provider
-python scripts/run_study.py                 # measure sector responses, about 30 seconds
+python scripts/run_study.py                 # sector responses and reference portfolios, under a minute
 streamlit run src/canmacro/app/main.py      # open the app, which reads the saved results
 ```
 
@@ -54,7 +68,7 @@ streamlit run src/canmacro/app/main.py      # open the app, which reads the save
 | File | Contents |
 |---|---|
 | `config/series.yaml` | Data series, publication lags and revision behaviour |
-| `config/regimes.yaml` | Growth/inflation regime definitions |
+| `config/regimes.yaml` | Growth/inflation regime definitions, and the 1986 check |
 | `config/events.yaml` | Event triggers and their mechanisms |
 | `config/sectors.yaml` | Sector ETFs, study panels, mechanism library and price provider |
 | `config/costs.yaml` | Costs, return conventions and random seed |
@@ -173,8 +187,14 @@ followed for one month, and events for 1, 3, 6 and 12. "Excess" means minus XIC.
 - Every estimate has a 95% confidence interval from a stationary block bootstrap: 10,000
   resamples, seed 42. If the interval for the mean excess return spans zero, the result is
   labelled "not distinguishable from zero in this sample".
-- The intervals are somewhat too narrow. In simulations with a known answer, they contained it
-  91-96% of the time, with the lowest figures where return windows overlap.
+- The intervals are slightly optimistic. In simulations with a known answer, they contained it
+  91-96% of the time instead of 95%, with the lowest figures where return windows overlap. Intervals
+  that are too narrow exclude zero too easily, so this makes the null result conservative: correct
+  ones would be at least as likely to span zero. The few results that do exclude zero are weaker
+  than they look.
+- Every event shows two counts. **Raw** is the number of episodes. **Effective** is how many have
+  return windows that do not overlap. The 66 oil surges in the primary panel are 46 separate
+  observations at three months, 29 at six and 16 at twelve. Intervals use the effective count.
 - Fewer than five separate episodes get no interval. Minimum and maximum never do, because
   resampling cannot estimate extremes.
 - Each regime shows its months in both panels, a warning below 24, and the smallest monthly gap
@@ -185,6 +205,51 @@ followed for one month, and events for 1, 3, 6 and 12. "Excess" means minus XIC.
   agreement easy, so "stable" does not mean "real".
 - Many results are tested at once, and about 1 in 20 would look real by luck. The report counts
   them.
+
+### All sectors together
+
+Two pooled regressions of monthly excess returns sit beside the separate results:
+
+- **Pooled model.** Regime indicators with sector fixed effects. It gives all sectors one shared
+  response, so it shows only whether the *average* sector beats XIC in a regime. Opposite responses
+  cancel, so a null here does not mean that sectors ignore the regime.
+- **Joint test.** Each sector may respond in its own way, and one test asks whether any of them
+  depends on the regime. This is the one that bears on the project's question.
+
+Errors in the pooled model are clustered by month, and by month and sector. With three or four
+sectors, the second has only two or three degrees of freedom, so the wider of the two intervals is
+reported. As a result, the pooled model does not detect smaller effects than the separate tests in
+every regime. The joint test clusters by month. On simulated data with no effect it wrongly rejected
+6% (primary) and 8% (secondary) of the time, against 5% intended.
+
+### Does the 2001 starting point matter?
+
+As a check, the regime scores were recomputed with history from 1986. This moved 34 of 252 months to
+another regime and added no return observations. One of 28 conclusions changed: financials in
+Growth+/Inflation- on the secondary panel, the only regime result that had excluded zero, no longer
+does. The joint tests are still not rejected. [PREREGISTRATION.md](PREREGISTRATION.md) records what
+was fixed in advance and what was added after the first results.
+
+## Backtest engine
+
+- **Timing.** Weights use what was known at a day's close, and are moved forward one trading day
+  before they touch a return. The engine assumes trades at that same close, which is slightly
+  optimistic: a real order would fill a little later.
+- **Rebalancing.** Monthly, for the first trading day of the month. Weights drift in between.
+- **Weights** must add up to 1 with cash, within 1e-8. Gross exposure above 100% is refused, not
+  scaled down.
+- **Costs.** 10 basis points per unit of one-way turnover, including the first purchase, and 1.0% a
+  year on the value of short positions. Gross and net results always appear together.
+- **Cash** earns the Bank of Canada overnight target divided by 252, which approximates overnight
+  compounding. That includes cash raised by shorting, as for an institution. A retail investor
+  would usually earn less on it.
+- **Metrics.** Volatility, Sharpe and Sortino are annualized with the square root of 252. CAGR uses
+  calendar time. Maximum drawdown is measured on the net series. Hit rate is the share of full
+  calendar months with a higher net return than XIC.
+
+Every strategy will be compared with XIC bought and held, and with the panel's sectors in equal
+weights. `scripts/validate_equity_series.py` checks that the engine's XIC returns over 1, 3, 5 and 10 years
+are within 0.3 points a year of the issuer's published figures, which may not be reproduced here.
 
 ## Which of our inputs revise
 

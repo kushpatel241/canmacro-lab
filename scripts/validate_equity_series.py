@@ -7,9 +7,11 @@ any gap from which a figure could be worked out."""
 
 import logging
 import sys
+from datetime import date
 
+from canmacro.backtest import references
 from canmacro.config import ROOT, load_config
-from canmacro.data import equities, integrity, issuer
+from canmacro.data import equities, integrity, issuer, loaders
 from canmacro.data.report import table, write_section
 
 LOCAL_REPORT = ROOT / "data" / "reference" / "price_gate.local.md"
@@ -32,6 +34,14 @@ def main() -> int:
     hard = [*splits, *integrity.check_unlisted(reported, found), *paid]
     verified = {v.ticker for v in paid if v.passed}
     soft = issuer.compare(prices, published, verified, config.sectors.max_nav_gap)
+
+    benchmark, cash = config.sectors.benchmark.ticker, config.costs.risk_free_series
+    rate = loaders.load(cash, config.series.series[cash], date.today())
+    engine = references.matches_issuer(config, prices[benchmark].dropna(), rate, published)
+    engine_table = table(
+        ["Window", f"Within {references.ISSUER_TOLERANCE} points a year"],
+        [(f"{years}y", "pass" if ok else "**FAIL**") for years, ok in engine.items()],
+    )
 
     broken, unexplained = sum(not v.passed for v in hard), sum(not r.passed for r in soft)
     hard_table = table(
@@ -98,13 +108,20 @@ funds have no issuer figures on record, so only the hard gate covers them.
 
 {public_table}
 
+### Backtest engine: {benchmark} bought and held
+
+**{"Passed" if all(engine.values()) else "FAILED"}:** the engine's CAGR before costs is compared
+with the issuer's published return.
+
+{engine_table}
+
 Product pages: {", ".join(f"[{t}]({f.source_url})" for t, f in published.funds.items())}
 """
     write_section(ROOT / "data" / "verification.md", "price-gate", body)
     LOCAL_REPORT.write_text(private_table + "\n", encoding="utf-8")
     print(body)
     print(private_table)
-    return 1 if broken or unexplained else 0
+    return 1 if broken or unexplained or not all(engine.values()) else 0
 
 
 if __name__ == "__main__":

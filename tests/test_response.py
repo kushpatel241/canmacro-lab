@@ -135,6 +135,7 @@ def test_study_covers_both_panels_and_survives_saving(
     # From December 2005 and January 2012 to November 2016, the last month with a next one.
     assert months.to_dict() == {"primary": 132, "secondary": 59}
     assert loaded.meta == synthetic_study.meta
+    assert len(loaded.joint_tests) == 8  # two tests, two panels, two baselines
 
 
 def test_study_repeats_exactly_and_the_hash_follows_the_data(synthetic_study: study.Study) -> None:
@@ -164,6 +165,42 @@ def test_every_mean_is_shown_with_its_interval_count_and_verdict(
         assert " to " in cell or "no interval" in cell
     spread = display.dispersion(synthetic_study.event_response, names, _event_names())
     assert spread.notna().all(axis=None)
+
+
+def test_null_result_is_stated_with_what_could_have_been_detected(
+    synthetic_study: study.Study,
+) -> None:
+    found = synthetic_study.regime_response
+    said = display.null_statement(found, "regime")
+    smallest = found[found["panel"] == "primary"]["detectable"].min()
+    yearly = 100 * ((1 + smallest / 100) ** 12 - 1)
+    assert f"{smallest:.2f}% a month ({yearly:.0f}% a year)" in said
+    assert "effects of a plausible magnitude are undetectable" in said
+    assert "not evidence that the regime has no effect" in said
+    assert display.gap_text(3.0, 12) == "3.00% a year"
+    assert display.gap_text(2.0, 6) == "2.00% over 6 months (4% a year)"
+
+
+def test_raw_and_effective_counts_are_shown_for_every_event_and_horizon(
+    synthetic_study: study.Study,
+) -> None:
+    events = synthetic_study.event_response
+    counts = display.effective_counts(events, _event_names())
+    assert len(counts) == len(events.drop_duplicates(["id", "horizon_months"]))
+    assert (counts["Primary: effective"] <= counts["Primary: raw"]).all()
+    assert (counts["Primary: effective"] < counts["Primary: raw"]).any()
+    shown = display.headline(events, display.sector_names(CONFIG), _event_names())
+    assert shown["Primary: raw / effective n"].str.contains(r"^\d+ / \d+|^0$").all()
+
+
+def test_baseline_check_compares_the_same_months(synthetic_study: study.Study) -> None:
+    table = synthetic_study.robustness
+    months = table[table["sector"] == "XFN.TO"].groupby("panel")[["main_months", "check_months"]]
+    totals = months.sum()
+    assert (totals["main_months"] == totals["check_months"]).all()
+    moved = synthetic_study.meta["baseline_check"]
+    assert isinstance(moved, dict)
+    assert moved["primary"]["months_moved"] > 0
 
 
 def _event_names() -> dict[str, str]:

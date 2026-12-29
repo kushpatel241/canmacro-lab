@@ -100,6 +100,7 @@ class RegimeFlags(Strict):
 class RegimeConfig(Strict):
     zscore_window: Literal["expanding"]
     zscore_start: dt.date
+    robustness_zscore_start: dt.date
     zscore_min_months: int = Field(ge=24)
     min_dwell_months: int = Field(ge=1)
     min_observations_warning: int = Field(gt=0)
@@ -304,7 +305,7 @@ class CostConfig(Strict):
     max_gross_exposure: float = Field(gt=0)
     trading_days_per_year: int = Field(gt=0)
     risk_free_series: str
-    rebalance: Literal["first_trading_day_of_month"]
+    rebalance: Literal["first_trading_day_of_month", "daily", "never"]
     random_seed: int
 
 

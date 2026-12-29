@@ -3,6 +3,7 @@
 import streamlit as st
 
 from canmacro.app.components import display, page
+from canmacro.features import study
 
 page.begin("Sector response")
 found, config = page.saved_results(), page.settings()
@@ -28,16 +29,34 @@ else:
     if note := events[choice].ui_note:
         st.warning(note)
 
-st.caption(display.chance_note(everything, kind.lower().removesuffix("s")))
+what = kind.lower().removesuffix("s")
+if shown[shown["panel"] == "primary"]["detectable"].notna().any():
+    st.info(display.null_statement(shown, what))
+st.caption(display.chance_note(everything, what))
 if shown.empty:
     st.write("No episode in either panel has finished this window.")
 else:
     # A plain table wraps its text, so the verdicts and stability are never scrolled off screen.
     st.table(display.headline(shown, names, labels).set_index(["Condition", "Sector"]))
     st.caption(
-        "⚠ marks fewer than 24 observations. n counts observations; where return windows overlap, "
-        "the number that do not is shown too, and intervals are widened to match it."
+        "⚠ marks fewer than 24 effective observations. **Raw n** counts every episode whose "
+        "window has finished. **Effective n** counts only those whose return windows do not "
+        "overlap, which is the real amount of evidence; the intervals are based on it. A "
+        "**detectable gap** is the smallest true gap that would be found 80% of the time."
     )
+    if kind == "Regimes":
+        st.subheader("All sectors together")
+        st.markdown(display.POOLED_NOTE)
+        main = found.pooled_effects[found.pooled_effects["baseline"] == study.MAIN]
+        st.table(display.pooled_effects(main, labels).set_index("Regime"))
+        tests = found.joint_tests[found.joint_tests["baseline"] == study.MAIN]
+        st.table(display.joint_tests(tests), hide_index=True)
+        st.caption(
+            "Sector fixed effects, with errors clustered by month and also by month and sector. "
+            "The wider interval is shown, because three or four sectors are too few to rely on "
+            "clustering by sector. The joint tests cluster by month. PREREGISTRATION.md fixed "
+            "these rules before the results were computed."
+        )
     st.subheader("Spread of outcomes")
     st.dataframe(display.dispersion(shown, names, labels), hide_index=True)
     st.caption("Minimum and maximum have no interval, because resampling cannot estimate extremes.")

@@ -163,6 +163,18 @@ funds have no issuer figures on record, so only the hard gate covers them.
 | XUT.TO | 5y | within the issuer's rounding | pass |
 | XUT.TO | 10y | within the issuer's rounding | pass |
 
+### Backtest engine: XIC.TO bought and held
+
+**Passed:** the engine's CAGR before costs is compared
+with the issuer's published return.
+
+| Window | Within 0.3 points a year |
+| --- | --- |
+| 1y | pass |
+| 3y | pass |
+| 5y | pass |
+| 10y | pass |
+
 Product pages: [XIC.TO](https://www.rbcgam.com/en/ca/products/etfs/XIC/detail), [XFN.TO](https://www.rbcgam.com/en/ca/products/etfs/XFN/detail), [XEG.TO](https://www.rbcgam.com/en/ca/products/etfs/XEG/detail), [XMA.TO](https://www.rbcgam.com/en/ca/products/etfs/XMA/detail), [XUT.TO](https://www.rbcgam.com/en/ca/products/etfs/XUT/detail)
 <!-- /generated:price-gate -->
 

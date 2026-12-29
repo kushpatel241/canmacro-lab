@@ -14,6 +14,7 @@ from canmacro.features import study
 
 RESAMPLES = 10_000
 REPORT = ROOT / "data" / "regimes_and_events.md"
+REFERENCES = ROOT / "data" / "reference_portfolios.md"
 TIMELINE = ROOT / "data" / "regime_timeline.html"
 
 
@@ -40,6 +41,17 @@ def report(result: study.Study, config: Config) -> str:
         mine = dated[dated["id"] == key]["date"]
         dates = ", ".join(f"{d:%Y-%m-%d}" for d in mine) or "none"
         listed.append((name, len(mine), *(int((mine >= s).sum()) for s in starts.values()), dates))
+    moved = meta["baseline_check"]
+    assert isinstance(moved, dict)
+    changes = display.robustness_changes(result.robustness, regimes, names)
+    by_horizon = result.event_response.groupby("horizon_months")
+    power = "\n\n".join(
+        f"**{h} months ahead.** {display.null_statement(rows, 'event')}" for h, rows in by_horizon
+    ).replace("**1 months", "**1 month")
+
+    def of(frame: pd.DataFrame, baseline: str) -> pd.DataFrame:
+        return frame[frame["baseline"] == baseline]
+
     return f"""# Regimes and events
 
 > {display.DISCLAIMER}
@@ -51,8 +63,8 @@ input hash `{meta["input_hash"]}`. {display.SAMPLE_NOTE}
 
 ## Months in each regime
 
-"Detectable" is the smallest true gap from XIC, in percent per month, that this many months would
-detect 80% of the time at 95% confidence.
+"Detectable" is the smallest true gap from XIC that this many months would detect 80% of the time
+at 95% confidence.
 
 {markdown(display.month_counts(result.counts, result.regime_response, regimes, names, warn))}
 
@@ -61,13 +73,37 @@ The chart is in `data/regime_timeline.html`.
 
 ## Sector returns in the month after each regime reading
 
+{display.null_statement(result.regime_response, "regime")}
+
 {display.chance_note(result.regime_response, "regime")}
 
 {markdown(display.headline(result.regime_response, names, regimes))}
 
+### All sectors together
+
+{display.POOLED_NOTE}
+
+{markdown(display.pooled_effects(of(result.pooled_effects, study.MAIN), regimes))}
+
+{markdown(display.joint_tests(of(result.joint_tests, study.MAIN)))}
+
+Regimes and rules are fixed in PREREGISTRATION.md. The wider of two intervals is shown: clustered
+by month, or by month and sector. The joint tests cluster by month.
+
 ### Spread of outcomes by regime
 
 {markdown(display.dispersion(result.regime_response, names, regimes))}
+
+### Check: regime scores measured from 1986
+
+This check was added after the first results. The 2001 start stays the main result. It moved
+{moved["primary"]["months_moved"]} of {moved["primary"]["months"]} primary months to another regime
+({moved["secondary"]["months_moved"]} of {moved["secondary"]["months"]} secondary), and added no
+return observations. {len(changes)} of {len(result.robustness)} conclusions changed.
+
+{markdown(changes) if len(changes) else ""}
+
+{markdown(display.joint_tests(of(result.joint_tests, study.CHECK)))}
 
 ## Every event episode
 
@@ -75,7 +111,16 @@ Dates are the first trading day on which the event was known.
 
 {table(["Event", "Since 2001", "Primary", "Secondary", "Dates"], listed)}
 
+## Raw and effective episode counts
+
+Raw counts every episode whose window has finished. Effective counts only those whose return
+windows do not overlap, which is the real amount of evidence behind each average.
+
+{markdown(display.effective_counts(result.event_response, events))}
+
 ## Sector returns after each event
+
+{power}
 
 {display.chance_note(result.event_response, "event")}
 
@@ -84,6 +129,33 @@ Dates are the first trading day on which the event was known.
 ### Spread of outcomes by event
 
 {markdown(display.dispersion(result.event_response, names, events))}
+"""
+
+
+def reference_report(result: study.Study) -> str:
+    meta = result.meta
+    costs = meta["costs"]
+    assert isinstance(costs, dict)
+    years = result.calendar_years
+    yearly = [
+        (int(row.iloc[0]), *(f"{value:.1f}%" for value in row.iloc[1:]))
+        for _, row in years.iterrows()
+    ]
+    return f"""# Reference portfolios
+
+> {display.DISCLAIMER}
+
+Data as of {meta["data_as_of"]}, input hash `{meta["input_hash"]}`. No strategy has been tested, so
+the trial count is 0. Net figures charge {costs["transaction_bps"]:.0f} basis points per unit of
+one-way turnover.
+
+{markdown(display.references(result.references))}
+
+{display.METRIC_NOTE}
+
+## Calendar-year returns before costs
+
+{table([str(c) for c in years.columns], yearly)}
 """
 
 
@@ -101,6 +173,7 @@ def main() -> int:
     result = study.run(config, macro, prices, RESAMPLES)
     study.save(result)
     write_section(REPORT, "study", report(study.load(), config))
+    write_section(REFERENCES, "references", reference_report(study.load()))
     figure = charts.regime_timeline(
         study.load().months,
         config.regimes.regimes,
@@ -108,7 +181,7 @@ def main() -> int:
         {"Secondary panel starts": config.sectors.panels.secondary.start.isoformat()},
     )
     figure.write_html(TIMELINE, include_plotlyjs="cdn")
-    print(f"Saved {study.RESULTS}, {REPORT} and {TIMELINE}")
+    print(f"Saved {study.RESULTS}, {REPORT}, {REFERENCES} and {TIMELINE}")
     return 0
 
 

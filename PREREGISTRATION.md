@@ -58,3 +58,17 @@ committed, before it was run on real returns.
 - **Checked on invented data first.** Over 1,000 simulated samples for each panel with no effect,
   the joint test wrongly rejected in 6% (primary) and 8% (secondary), against 5% intended. With
   effects at the stated detectable size, it found them in 81% and 84%.
+
+## 3. What the additions showed
+
+Run on real returns on 2026-12-28, after commit `fb5b192` fixed the rules above.
+
+- **Joint test.** Not rejected on either panel: p = 0.68 (primary) and p = 0.49 (secondary).
+- **Pooled model.** The average sector is not distinguishable from XIC in any regime, on either panel.
+- **1986 baseline.** 34 of 252 months changed regime. One of 28 conclusions changed: financials in
+  Growth+/Inflation- on the secondary panel, the only regime result to exclude zero, no longer does.
+  The joint tests are still not rejected (p = 0.49 and p = 0.48).
+
+One implementation detail changed after the first real run, for speed: the detectable size of the
+joint tests averages over 500 random patterns of effects instead of 2,000. Statistics, p-values and
+conclusions are not affected.

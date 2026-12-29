@@ -1,0 +1,29 @@
+id,sector,panel,main_months,main_excess,main_excess_low,main_excess_high,main_verdict,check_months,check_excess,check_excess_low,check_excess_high,check_verdict,changed
+growth_up_inflation_down,XFN.TO,primary,61,0.5324,-0.1834,1.2657,not distinguishable from zero in this sample,48,0.1815,-0.6561,1.0353,not distinguishable from zero in this sample,False
+growth_up_inflation_down,XEG.TO,primary,61,-0.3385,-1.6672,1.0555,not distinguishable from zero in this sample,48,-0.4834,-1.9935,1.1813,not distinguishable from zero in this sample,False
+growth_up_inflation_down,XMA.TO,primary,61,-0.6922,-2.2653,0.8357,not distinguishable from zero in this sample,48,-0.3573,-2.2667,1.4597,not distinguishable from zero in this sample,False
+growth_up_inflation_up,XFN.TO,primary,77,0.1774,-0.3939,0.7433,not distinguishable from zero in this sample,66,0.0624,-0.5623,0.6886,not distinguishable from zero in this sample,False
+growth_up_inflation_up,XEG.TO,primary,77,0.8053,-0.8105,2.4978,not distinguishable from zero in this sample,66,1.4578,-0.3248,3.3385,not distinguishable from zero in this sample,False
+growth_up_inflation_up,XMA.TO,primary,77,-0.2766,-1.5520,0.9990,not distinguishable from zero in this sample,66,-0.0702,-1.5045,1.3920,not distinguishable from zero in this sample,False
+growth_down_inflation_up,XFN.TO,primary,40,-0.5345,-1.6659,0.7432,not distinguishable from zero in this sample,39,-0.3929,-1.5688,0.8868,not distinguishable from zero in this sample,False
+growth_down_inflation_up,XEG.TO,primary,40,-1.1928,-3.8760,1.3097,not distinguishable from zero in this sample,39,-1.4203,-4.0652,1.1485,not distinguishable from zero in this sample,False
+growth_down_inflation_up,XMA.TO,primary,40,1.9140,-0.3425,4.3679,not distinguishable from zero in this sample,39,1.8816,-0.3631,4.4052,not distinguishable from zero in this sample,False
+growth_down_inflation_down,XFN.TO,primary,73,0.2056,-0.3933,0.8280,not distinguishable from zero in this sample,98,0.4311,-0.0799,0.9493,not distinguishable from zero in this sample,False
+growth_down_inflation_down,XEG.TO,primary,73,-0.1234,-1.0410,0.8481,not distinguishable from zero in this sample,98,-0.3366,-1.2343,0.5391,not distinguishable from zero in this sample,False
+growth_down_inflation_down,XMA.TO,primary,73,0.3391,-0.8669,1.6519,not distinguishable from zero in this sample,98,-0.1408,-1.1649,0.9413,not distinguishable from zero in this sample,False
+growth_up_inflation_down,XFN.TO,secondary,45,0.7479,0.1534,1.3518,above zero in this sample,35,0.6397,-0.0755,1.3719,not distinguishable from zero in this sample,True
+growth_up_inflation_down,XEG.TO,secondary,45,-0.0986,-1.6868,1.6804,not distinguishable from zero in this sample,35,-0.6410,-2.5393,1.5422,not distinguishable from zero in this sample,False
+growth_up_inflation_down,XMA.TO,secondary,45,-1.3246,-3.2093,0.5399,not distinguishable from zero in this sample,35,-1.1975,-3.4432,1.0108,not distinguishable from zero in this sample,False
+growth_up_inflation_down,XUT.TO,secondary,45,-0.1682,-1.1892,0.8441,not distinguishable from zero in this sample,35,0.3591,-0.7801,1.4892,not distinguishable from zero in this sample,False
+growth_up_inflation_up,XFN.TO,secondary,49,0.1875,-0.5007,0.8959,not distinguishable from zero in this sample,43,0.0617,-0.7084,0.8656,not distinguishable from zero in this sample,False
+growth_up_inflation_up,XEG.TO,secondary,49,1.6402,-0.8780,4.1675,not distinguishable from zero in this sample,43,2.4107,-0.2983,5.0891,not distinguishable from zero in this sample,False
+growth_up_inflation_up,XMA.TO,secondary,49,-0.5697,-2.3662,1.2498,not distinguishable from zero in this sample,43,-0.1842,-2.2141,1.8645,not distinguishable from zero in this sample,False
+growth_up_inflation_up,XUT.TO,secondary,49,0.1572,-0.8721,1.1917,not distinguishable from zero in this sample,43,-0.0271,-1.1891,1.1343,not distinguishable from zero in this sample,False
+growth_down_inflation_up,XFN.TO,secondary,29,-0.3725,-1.5038,0.6126,not distinguishable from zero in this sample,28,-0.0998,-1.2897,0.9357,not distinguishable from zero in this sample,False
+growth_down_inflation_up,XEG.TO,secondary,29,-1.8555,-5.4557,1.5378,not distinguishable from zero in this sample,28,-1.8571,-5.5026,1.5327,not distinguishable from zero in this sample,False
+growth_down_inflation_up,XMA.TO,secondary,29,1.7731,-0.8061,4.6009,not distinguishable from zero in this sample,28,1.4462,-1.2811,4.4829,not distinguishable from zero in this sample,False
+growth_down_inflation_up,XUT.TO,secondary,29,0.2230,-1.3401,1.7570,not distinguishable from zero in this sample,28,0.0397,-1.4737,1.5309,not distinguishable from zero in this sample,False
+growth_down_inflation_down,XFN.TO,secondary,55,0.3150,-0.3086,0.9112,not distinguishable from zero in this sample,72,0.3767,-0.1289,0.8538,not distinguishable from zero in this sample,False
+growth_down_inflation_down,XEG.TO,secondary,55,-0.4775,-1.6187,0.7076,not distinguishable from zero in this sample,72,-0.4634,-1.5760,0.6509,not distinguishable from zero in this sample,False
+growth_down_inflation_down,XMA.TO,secondary,55,0.1551,-1.2054,1.6926,not distinguishable from zero in this sample,72,-0.2532,-1.4823,1.0840,not distinguishable from zero in this sample,False
+growth_down_inflation_down,XUT.TO,secondary,55,-0.5601,-1.4119,0.3365,not distinguishable from zero in this sample,72,-0.5100,-1.2559,0.2873,not distinguishable from zero in this sample,False

@@ -22,7 +22,7 @@ from canmacro.features.response import NOT_DISTINGUISHABLE, POWER
 from canmacro.validation.bootstrap import CONFIDENCE, Floats
 
 ALPHA = 1 - CONFIDENCE
-DIRECTIONS = 2000
+DIRECTIONS = 500
 
 
 @dataclass(frozen=True)

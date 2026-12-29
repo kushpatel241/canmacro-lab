@@ -28,10 +28,10 @@ st.caption("Grey bands are Canadian recessions dated by the C.D. Howe Institute.
 
 st.subheader("How much each regime can tell us")
 st.markdown(
-    "**Detectable** is the smallest true gap from XIC, in percent per month, that this many months "
-    "would detect 80% of the time at 95% confidence. A real effect smaller than this would "
-    "usually be missed."
+    "**Detectable** is the smallest true gap from XIC that this many months would detect 80% of "
+    "the time at 95% confidence. A real effect smaller than this would usually be missed."
 )
+st.info(display.null_statement(found.regime_response, "regime"))
 st.table(
     display.month_counts(found.counts, found.regime_response, labels, names, warn), hide_index=True
 )
@@ -43,5 +43,24 @@ assert isinstance(rates, dict)
 st.write(
     f"The regime changes {rates['primary']} times a year in the primary panel and "
     f"{rates['secondary']} in the secondary, with no smoothing applied."
+)
+moved = found.meta["baseline_check"]
+assert isinstance(moved, dict)
+st.subheader("Does the starting point of the scores matter?")
+st.markdown(
+    "Scores are measured against history from January 2001. As a check added after the first "
+    "results, they were recomputed with history from 1986. Bond yields still start in 2001. This "
+    f"moved {moved['primary']['months_moved']} of {moved['primary']['months']} months to another "
+    "regime and added no return observations. The 2001 version stays the main result."
+)
+changes = display.robustness_changes(found.robustness, labels, names)
+if changes.empty:
+    st.write("No conclusion changed in either panel.")
+else:
+    st.write(f"{len(changes)} of {len(found.robustness)} conclusions changed:")
+    st.table(changes, hide_index=True)
+st.caption(
+    "Events do not use these scores, so they are unaffected. The pooled tests under the 1986 "
+    "baseline are in data/regimes_and_events.md."
 )
 page.end()
