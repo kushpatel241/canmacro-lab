@@ -37,7 +37,11 @@ XIC bought and held had 0.58 in-sample and 0.69 out-of-sample, so the strategy's
 
 **Read the two comparisons with XIC together.** The Deflated Sharpe against the benchmark looks at return only, so it gives no credit for taking less risk. The bootstrap test compares Sharpe ratios, so it does. A rule that is sometimes in cash cannot be judged fairly on either one alone.
 
-## The prediction
+## The predictions
+
+**This record does not exist to show that the rule works.** It exists to show whether a prediction made in advance holds up. The rule was fixed first, its backtest was published next, and the record starts after both. If the rule ever changes, a new record starts.
+
+**The choice of rule was not fully blind.** Its backtest had not been run, but the results of both sectors in this regime had already been published by this project.
 
 **What the backtest found**
 
@@ -45,6 +49,8 @@ XIC bought and held had 0.58 in-sample and 0.69 out-of-sample, so the strategy's
 - **Secondary panel, 2012-02-01 to 2026-12-24:** this strategy fails 3 of 3 tests, so it is not shown to work. In the later months its Sharpe ratio after costs was 0.72, against 0.69 for XIC. The difference is +0.03 (95% interval -0.33 to +0.37, not distinguishable from zero in this sample). p = 0.40, PBO = 0.19, DSR vs benchmark = 0.31.
 
 Over the whole primary panel the rule earned 0.6% a year less than XIC, after costs.
+
+### 1. Value against XIC
 
 **What we therefore expect**
 
@@ -59,6 +65,41 @@ A null result published in advance will have come true on data that did not exis
 The range is wide, so it is easy to stay inside. Over 3 years, only a true lead or shortfall of about 17% a year would be likely to break it (80% of the time). A smaller edge could exist and go unnoticed.
 
 The prediction is judged after 252, 504 and 756 trading days, and the last one decides. Outside its regime the rule holds XIC, so it cannot differ from it. In the backtest it held something else on 31% of days. If the live record has done so on fewer than 63 days, the answer is *not tested*, not *held up*.
+
+### 2. Signal path
+
+**What we expect:** the rule will hold energy and materials instead of XIC on **3% to 56%** of the first 756 trading days. The middle estimate is 25%, and in the past it was 31% of months.
+
+**When it is judged:** once, after 756 trading days, about January 2030 if the record starts now. It uses no returns, only the regime readings.
+
+**How strong the test is:** regimes last for months, so a short record says little. After 126 days, anything from 0% to 100% would be ordinary. Even after 756 days the interval is wider than the 50 points wanted, so **this prediction can hardly fail**. It would catch a regime that is stuck on or off, and little else.
+
+**When it is not a test:** if more than 10% of the days have no signal file.
+
+| After trading days | Days away from XIC, 95% interval | Middle | Past stretches inside, before widening |
+| --- | --- | --- | --- |
+| 126 | 0% to 100% | 0% | 89% |
+| 252 | 0% to 75% | 9% | 92% |
+| 504 | 0% to 62% | 21% | 95% |
+| 756 ← judged | 3% to 56% | 25% | 100% |
+
+### 3. Tracking error against XIC
+
+**What we expect:** on days away from XIC, the tracking error will be **10% to 21% a year** once there are 252 such days. With fewer days the interval is wider, as the table shows. On days in XIC it is zero. So the figure for the whole portfolio is this one times the square root of the share of days away. At the past share, that is 6% to 11% a year. The backtest had 8.6%.
+
+**When it is judged:** once, after 252 trading days (about January 2028 if the record starts now), if the rule has then been away from XIC on at least 63 days. If not, at the next of 504, 756 days.
+
+**When it is not a test:** if that never happens. The estimated chance of enough days away is 25% by day 252, 65% by day 504, 88% by day 756.
+
+**How strong the test is:** this one can fail. It would do so if energy and materials moved much more, or much less, differently from the market than in the past.
+
+| Days away from XIC | Tracking error on those days, 95% interval | Middle | Past stretches inside, before widening |
+| --- | --- | --- | --- |
+| 63 or more | 8.2% to 23.7% | 14.9% | 88% |
+| 126 or more | 8.9% to 22.7% | 15.2% | 87% |
+| 252 or more | 10.5% to 20.8% | 15.3% | 78% |
+
+**Three predictions, more chances to fail.** Each is judged on its own at 95%. Even if all three methods are right, there is about a 14% chance that at least one fails.
 
 ## Primary panel in full
 

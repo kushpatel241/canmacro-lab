@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
+from scipy import stats
 from streamlit.testing.v1 import AppTest
 from synthetic import CONFIG, macro, prices
 
@@ -23,7 +24,7 @@ from canmacro.backtest.strategy import Signals, Strategy
 from canmacro.config import ROOT, load_config
 from canmacro.data import DataError
 from canmacro.features import regimes
-from canmacro.live import expected, ledger, signals
+from canmacro.live import expected, ledger, sharper, signals
 from canmacro.validation import assessment, lab, registry
 
 PAGE = ROOT / "src" / "canmacro" / "app" / "pages" / "4_live_portfolio.py"
@@ -310,6 +311,59 @@ def test_range_against_xic_matches_theory_and_allows_for_clusters() -> None:
     assert block > 50
 
 
+def test_signal_path_matches_theory_and_starts_from_the_latest_regime() -> None:
+    rng, months = np.random.default_rng(1), 600
+    lengths = pd.Series(np.full(months, 21))
+    labels = pd.Series(np.where(rng.random(months) < 0.3, "on", "off"))
+    ranges, block, reached = sharper.signal_path(
+        labels, lengths, "on", [126, 252], 10_000, 42, enough=63
+    )
+    assert block < 2  # the months are independent, so the count is binomial
+    low, high = stats.binom(12, (labels == "on").mean()).ppf([0.025, 0.975])
+    assert (ranges[1].low, ranges[1].high) == pytest.approx((100 * low / 12, 100 * high / 12))
+    chance = 100 * stats.binom(6, (labels == "on").mean()).sf(2)  # 63 days are 3 months of 6
+    assert reached[0] == pytest.approx(chance, abs=2)
+
+    spells = pd.Series(np.repeat(np.tile(["on", "off"], 30), 10))
+    lasting = [
+        sharper.signal_path(spells[:end], lengths[:end], "on", [126], 5000, 42)[0][0].middle
+        for end in (595, 605 - 20)  # the latest month is off, then on
+    ]
+    assert lasting[0] < lasting[1]
+    with pytest.raises(ValueError, match="shorter than the horizon"):
+        sharper.share_on(np.ones((1, 2), dtype=bool), np.array([[20, 20]]), 126)
+
+
+def test_tracking_error_matches_theory() -> None:
+    gaps = pd.Series(np.random.default_rng(2).normal(0, 0.01, 1600))
+    ranges, _ = sharper.tracking_error(gaps, [63, 252], 5000, 42)
+    for found in ranges:
+        theory = np.sqrt(stats.chi2(found.days).ppf([0.025, 0.975]) / found.days)
+        yearly = 100 * gaps.std() * np.sqrt(252)
+        assert (found.low, found.high) == pytest.approx(tuple(yearly * theory), rel=0.02)
+        assert found.widened == 0
+    with pytest.raises(ValueError, match="fewer days away"):
+        sharper.tracking_error(gaps[:100], [252], 500, 42)
+
+
+def test_an_interval_that_missed_the_past_is_widened() -> None:
+    drawn, past = np.linspace(40, 60, 1001), np.linspace(30, 70, 1001)
+    points = sharper.check(126, drawn, past, in_ratio=False)
+    assert points.inside < 90
+    assert ((past >= points.low) & (past <= points.high)).mean() >= 0.95
+    assert points.low + points.high == pytest.approx(100)  # as many points at both ends
+    ratio = sharper.check(126, drawn, past, in_ratio=True)
+    assert ((past >= ratio.low) & (past <= ratio.high)).mean() >= 0.95
+    assert ratio.low * ratio.widened == pytest.approx(40.5)
+    assert ratio.high / ratio.widened == pytest.approx(59.5)
+    wide, narrow = (
+        replace(points, low=0.0, high=90.0),
+        replace(points, days=252, low=10.0, high=50.0),
+    )
+    assert sharper.resolves([wide, narrow], 50) == 252
+    assert sharper.resolves([wide, replace(wide, days=756)], 50) == 756
+
+
 def _test_row(p_value: float, difference_high: float) -> pd.Series:
     return pd.Series(
         {
@@ -343,8 +397,21 @@ def test_published_prediction_belongs_to_the_live_rule() -> None:
         assert row["verdict"] == assessment.verdict(row, config.validation)
     assert len(published.path) == config.live.checkpoints[-1]
     report = (ROOT / "data" / "live_backtest.md").read_text(encoding="utf-8")
-    for text in (live_view.found(published), live_view.prediction(published, config)):
+    for text in (
+        live_view.found(published),
+        live_view.prediction(published, config),
+        live_view.signal_path(published, config),
+        live_view.tracking_error(published, config),
+    ):
         assert text in report
+
+
+FROZEN = ("expected.csv", "expected.json", "tests.csv", "metrics.csv", "sharper.json")
+
+
+def test_every_published_file_is_covered_by_the_lock() -> None:
+    saved = {p.name for p in (ROOT / "data" / "results").glob("live_*")}
+    assert saved == {f"live_{name}" for name in FROZEN}
 
 
 def test_rule_and_prediction_are_frozen_by_the_first_signal() -> None:
@@ -356,7 +423,7 @@ def test_rule_and_prediction_are_frozen_by_the_first_signal() -> None:
     ).split()
     if not added:
         return  # the record has not started
-    fixed = [f"data/results/live_{name}" for name in ("expected.csv", "expected.json", "tests.csv")]
+    fixed = [f"data/results/live_{name}" for name in FROZEN]
     for path in [*fixed, "data/live_backtest.md", "config/live.yaml"]:
         _git("cat-file", "-e", f"{added[0]}~1:{path}")  # published before the first signal
         assert _git("diff", added[0], "--", path) == "", f"{path} changed after the record began"
@@ -379,13 +446,15 @@ def test_script_runs_day_after_day_and_writes_nothing_half_done(
     monkeypatch.setattr(signals, "require_registered", lambda *_: None)
     meta: dict[str, object] = {"strategy_id": signals.identity(RULE)}
     empty = pd.DataFrame()
-    monkeypatch.setattr(expected, "load", lambda: expected.Expected(empty, empty, empty, meta))
+    monkeypatch.setattr(expected, "load", lambda: expected.Expected(empty, empty, empty, meta, {}))
     monkeypatch.setattr(ledger, "PATH", path)
     real_read, real_save, real_write = signals.read, signals.save, ledger.save
     monkeypatch.setattr(signals, "read", lambda: real_read(folder))
     monkeypatch.setattr(signals, "save", lambda s: real_save(s, folder))
     monkeypatch.setattr(ledger, "save", lambda text: real_write(text, path))
     clock = {"now": _evening("2014-02-24")}
+    limits = live.sharper.model_copy(update={"start_by": dt.date(2014, 2, 1)})
+    late = live.model_copy(update={"sharper": limits})
     monkeypatch.setattr(generate_signal, "clock", lambda: clock["now"])
     preview = tmp_path / "preview.json"
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
@@ -398,6 +467,13 @@ def test_script_runs_day_after_day_and_writes_nothing_half_done(
     assert not folder.exists()
 
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    with monkeypatch.context() as after:  # a late start needs new predictions first
+        after.setattr(
+            generate_signal, "load_config", lambda: CONFIG.model_copy(update={"live": late})
+        )
+        with pytest.raises(SystemExit, match="held for a start by 2014-02-01"):
+            generate_signal.main([])
+        assert not folder.exists()
     days = ["2014-02-24", "2014-02-25", "2014-02-26", "2014-02-27", "2014-02-28", "2014-03-03"]
     for count, day in enumerate(days):
         clock["now"] = _evening(day)
@@ -482,7 +558,7 @@ def test_page_compares_the_record_with_the_expected_range(
     assert values["Days away from XIC"] == str(
         int((rows["target_weights"] != '{"XIC.TO": 1.0}').sum())
     )
-    assert values["Tracking error"].endswith("%")
+    assert values["Gap to rerun"].endswith("%")
     assert any("1 trading day has no signal file" in w.value for w in app.warning)
     assert any("says very little" in m.value for m in app.markdown)
 
@@ -512,13 +588,16 @@ def test_page_compares_the_record_with_the_expected_range(
 def test_page_opens_with_the_prediction_and_its_limits() -> None:
     app = _page()
     order = [h.value for h in app.header]
-    assert order.index("The prediction") < order.index("The record so far")
+    assert order.index("The predictions") < order.index("The record so far")
     said = " ".join(e.value for e in [*app.markdown, *app.info])
     assert "does not exist to show that the rule works" in said
     assert "fails 3 of 3 tests" in said
     assert "will track XIC within noise" in said
     assert "0.76 and 1.46 times as much as XIC" in said
     assert "17% a year" in said
+    assert "not fully blind" in said
+    assert "this prediction can hardly fail" in said
+    assert "estimated chance of enough days away" in said
 
 
 def _ledger(days: int, ratio: float, away: int) -> pd.DataFrame:
@@ -541,6 +620,53 @@ def test_prediction_is_judged_only_at_its_checkpoints() -> None:
         assert table["Answer"].tolist() == [answer] * 3
     early = live_view.judged(_ledger(251, 1.0, 100), planned, CONFIG)["Answer"].tolist()
     assert early == ["in 1 trading day", "in 253 trading days", "in 505 trading days"]
+
+
+def _days(count: int, away: int, gap: float) -> pd.DataFrame:
+    """Away days come first, each `gap` ahead of XIC or behind it, in turn."""
+    signs = np.where(np.arange(count) % 2, 1, -1) * gap
+    return _ledger(count, 1.0, away).assign(
+        date=pd.bdate_range("2027-01-04", periods=count),
+        portfolio_return=np.where(np.arange(count) < away, signs, 0.0),
+        benchmark_return=0.0,
+    )
+
+
+def test_signal_path_is_judged_once_and_only_with_enough_signals() -> None:
+    planned = expected.load()
+    path = planned.sharper["signal_path"]
+    assert path["judged_on_day"] == 756  # by the rule fixed before it was computed
+    for away, signed, answer in (
+        (200, 756, "held up"),
+        (0, 756, "did not hold up"),  # a regime that is stuck off
+        (756, 756, "did not hold up"),  # or stuck on
+        (200, 670, "not tested"),
+    ):
+        rows = _days(800, away, 0.01)
+        made = [{"date": f"{d:%Y-%m-%d}"} for d in rows["date"].iloc[:signed]]
+        assert live_view.path_answer(rows, made, planned, CONFIG)["Answer"] == answer
+    early = live_view.path_answer(_days(700, 0, 0.0), [], planned, CONFIG)
+    assert early["Answer"] == "in 56 trading days"
+
+
+def test_tracking_error_is_judged_at_the_first_day_with_enough_days_away() -> None:
+    planned = expected.load()
+    usual = 0.15 / np.sqrt(252)
+    for count, away, gap, answer in (
+        (252, 100, usual, "held up"),
+        (252, 100, 3 * usual, "did not hold up"),
+        (252, 100, usual / 4, "did not hold up"),
+        (252, 62, usual, "in 252 trading days"),  # wait for day 504
+        (756, 62, usual, "not tested"),
+        (251, 100, usual, "in 1 trading day"),
+    ):
+        found = live_view.error_answer(_days(count, away, gap), planned, CONFIG)
+        assert found["Answer"] == answer
+    # The interval follows the live share of days away, so the two predictions stay apart.
+    found = live_view.error_answer(_days(252, 126, usual), planned, CONFIG)
+    assert found["Live so far"] == f"{15 * np.sqrt(0.5):.1f}% a year"
+    chosen = planned.sharper["tracking_error"]["ranges"][1]
+    assert found["Predicted"].startswith(f"{chosen['low'] * np.sqrt(0.5):.1f}% to")
 
 
 def test_page_never_writes_to_the_live_folder() -> None:

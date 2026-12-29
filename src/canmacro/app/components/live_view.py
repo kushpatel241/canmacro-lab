@@ -11,6 +11,7 @@ import plotly.graph_objects as go
 from canmacro.app.components import charts, display, lab_view
 from canmacro.backtest.strategy import Strategy
 from canmacro.config import Config
+from canmacro.live import sharper
 from canmacro.live.expected import Expected
 from canmacro.validation import metrics
 
@@ -39,8 +40,15 @@ SHORT_RECORD = 252
 PLAIN = (
     "**This record does not exist to show that the rule works.** It exists to show whether a "
     "prediction made in advance holds up. The rule was fixed first, its backtest was published "
-    "next, and the record starts after both. If the rule ever changes, a new record starts."
+    "next, and the record starts after both. If the rule ever changes, a new record starts.\n\n"
+    "**The choice of rule was not fully blind.** Its backtest had not been run, but the results of "
+    "both sectors in this regime had already been published by this project."
 )
+CHANCE = (
+    "**Three predictions, more chances to fail.** Each is judged on its own at 95%. Even if all "
+    "three methods are right, there is about a 14% chance that at least one fails."
+)
+DAYS_A_YEAR = 251  # trading days in Toronto, for turning a day count into a rough date
 
 
 def _panel(test: pd.Series) -> str:
@@ -119,6 +127,95 @@ def strength(expected: Expected, config: Config) -> str:
     )
 
 
+def about(day: int, first: pd.Timestamp) -> str:
+    """Roughly when a record that starts on `first` reaches this many trading days."""
+    return f"about {first + pd.Timedelta(days=365.25 * day / DAYS_A_YEAR):%B %Y}"
+
+
+def _start(expected: Expected) -> pd.Timestamp:
+    """The first return comes two trading days after the first signal."""
+    return pd.Timestamp(str(expected.sharper["fixed_on"])) + pd.Timedelta(days=5)
+
+
+def signal_path(expected: Expected, config: Config) -> str:
+    path, limits = expected.sharper["signal_path"], config.live.sharper
+    ranges = {int(r["days"]): r for r in path["ranges"]}
+    day, soonest = int(path["judged_on_day"]), min(ranges)
+    chosen, early = ranges[day], ranges[soonest]
+    narrow = chosen["high"] - chosen["low"] <= limits.widest_path
+    limit = (
+        ""
+        if narrow
+        else f" Even after {day} days the interval is wider than the {limits.widest_path:.0f} "
+        "points wanted, so **this prediction can hardly fail**. It would catch a regime that is stuck on "
+        "or off, and little else."
+    )
+    return (
+        "**What we expect:** the rule will hold energy and materials instead of XIC on "
+        f"**{chosen['low']:.0f}% to {chosen['high']:.0f}%** of the first {day} trading days. The "
+        f"middle estimate is {chosen['middle']:.0f}%, and in the past it was "
+        f"{path['past_share']:.0f}% of months.\n\n"
+        f"**When it is judged:** once, after {day} trading days, {about(day, _start(expected))} if "
+        "the record starts now. It uses no returns, only the regime readings.\n\n"
+        "**How strong the test is:** regimes last for months, so a short record says little. "
+        f"After {soonest} days, anything from {early['low']:.0f}% to {early['high']:.0f}% would be "
+        f"ordinary.{limit}\n\n"
+        f"**When it is not a test:** if more than {100 - limits.min_signed_share:.0f}% of the days "
+        "have no signal file."
+    )
+
+
+def tracking_error(expected: Expected, config: Config) -> str:
+    error, live = expected.sharper["tracking_error"], config.live
+    longest, least = error["ranges"][-1], live.min_active_days
+    share = float(expected.sharper["signal_path"]["past_share"]) / 100
+    low, high = (longest[c] * np.sqrt(share) for c in ("low", "high"))
+    chances = expected.sharper["signal_path"]["chance_of_enough_days"]
+    odds = ", ".join(f"{float(chances[str(d)]):.0f}% by day {d}" for d in live.checkpoints)
+    first = live.checkpoints[0]
+    return (
+        "**What we expect:** on days away from XIC, the tracking error will be "
+        f"**{longest['low']:.0f}% to {longest['high']:.0f}% a year** once there are "
+        f"{longest['days']} such days. With fewer days the interval is wider, as the table shows. "
+        "On days in XIC it is zero. So the figure for the whole portfolio is this one times the "
+        "square root of the share of days away. At the past share, that is "
+        f"{low:.0f}% to {high:.0f}% a year. The backtest had {error['backtest_all_days']:.1f}%.\n\n"
+        f"**When it is judged:** once, after {first} trading days "
+        f"({about(first, _start(expected))} if the record starts now), if the rule has then been away from XIC on at least {least} "
+        f"days. If not, at the next of {', '.join(str(d) for d in live.checkpoints[1:])} days.\n\n"
+        "**When it is not a test:** if that never happens. The estimated chance of enough days "
+        f"away is {odds}.\n\n"
+        "**How strong the test is:** this one can fail. It would do so if energy and materials "
+        "moved much more, or much less, differently from the market than in the past."
+    )
+
+
+def path_ranges(expected: Expected) -> pd.DataFrame:
+    path = expected.sharper["signal_path"]
+    return pd.DataFrame(
+        {
+            "After trading days": str(r["days"]) + (" ← judged" if r["days"] == day else ""),
+            "Days away from XIC, 95% interval": f"{r['low']:.0f}% to {r['high']:.0f}%",
+            "Middle": f"{r['middle']:.0f}%",
+            "Past stretches inside, before widening": f"{r['inside']:.0f}%",
+        }
+        for r in path["ranges"]
+        for day in [path["judged_on_day"]]
+    )
+
+
+def error_ranges(expected: Expected) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "Days away from XIC": f"{r['days']} or more",
+            "Tracking error on those days, 95% interval": f"{r['low']:.1f}% to {r['high']:.1f}%",
+            "Middle": f"{r['middle']:.1f}%",
+            "Past stretches inside, before widening": f"{r['inside']:.0f}%",
+        }
+        for r in expected.sharper["tracking_error"]["ranges"]
+    )
+
+
 @dataclass(frozen=True)
 class Record:
     """What the page shows about the live record so far."""
@@ -167,7 +264,7 @@ def judged(ledger: pd.DataFrame, expected: Expected, config: Config) -> pd.DataF
         row = {"Trading day": str(day), "Predicted range": f"{low:.2f} to {high:.2f}"}
         if len(ledger) < day:
             answer, value, active = (
-                f"in {day - len(ledger)} trading day{'s' if day - len(ledger) > 1 else ''}",
+                _countdown(ledger, day),
                 "",
                 "",
             )
@@ -177,9 +274,76 @@ def judged(ledger: pd.DataFrame, expected: Expected, config: Config) -> pd.DataF
             if count < config.live.min_active_days:
                 answer = "not tested"
             else:
-                answer = "held up" if low <= reached <= high else "did not hold up"
+                answer = _inside(reached, low, high)
         rows.append(row | {"Live ÷ XIC": value, "Days away from XIC": active, "Answer": answer})
     return pd.DataFrame(rows)
+
+
+def _countdown(ledger: pd.DataFrame, day: int) -> str:
+    left = day - len(ledger)
+    return f"in {left} trading day{'s' if left > 1 else ''}"
+
+
+def _inside(value: float, low: float, high: float) -> str:
+    return "held up" if low <= value <= high else "did not hold up"
+
+
+def path_answer(
+    ledger: pd.DataFrame, signals: list[dict[str, Any]], expected: Expected, config: Config
+) -> dict[str, str]:
+    """Prediction 2, by the rules of PREREGISTRATION.md, section 11."""
+    path = expected.sharper["signal_path"]
+    day = int(path["judged_on_day"])
+    chosen = next(r for r in path["ranges"] if r["days"] == day)
+    seen = ledger.iloc[:day]
+    share = float(100 * _away(seen, config).mean())
+    signed = seen["date"].dt.strftime("%Y-%m-%d").isin({str(s["date"]) for s in signals})
+    if len(ledger) < day:
+        answer = _countdown(ledger, day)
+    elif 100 * signed.mean() < config.live.sharper.min_signed_share:
+        answer = "not tested"
+    else:
+        answer = _inside(share, chosen["low"], chosen["high"])
+    return {
+        "Prediction": "2. Signal path",
+        "Predicted": f"{chosen['low']:.0f}% to {chosen['high']:.0f}% of days",
+        "Live so far": f"{share:.0f}% of days",
+        "Answer": answer,
+    }
+
+
+def error_answer(ledger: pd.DataFrame, expected: Expected, config: Config) -> dict[str, str]:
+    """Prediction 3, by the rules of PREREGISTRATION.md, section 11."""
+    live, away = config.live, _away(ledger, config)
+    counts = away.cumsum()
+    day = next(
+        (
+            d
+            for d in live.checkpoints
+            if len(ledger) < d or int(counts.iloc[d - 1]) >= live.min_active_days
+        ),
+        None,
+    )
+    seen = ledger.iloc[:day]
+    gaps = (seen["portfolio_return"] - seen["benchmark_return"]).to_numpy(dtype=np.float64)
+    value, days = float(sharper.yearly(gaps)), int(away.iloc[:day].sum())
+    fits = [r for r in expected.sharper["tracking_error"]["ranges"] if r["days"] <= days]
+    scale = float(np.sqrt(days / len(seen)))
+    predicted = f"needs {live.min_active_days} days away from XIC"
+    if fits:
+        predicted = f"{fits[-1]['low'] * scale:.1f}% to {fits[-1]['high'] * scale:.1f}% a year"
+    if day is None or (len(ledger) >= day and not fits):
+        answer = "not tested"
+    elif len(ledger) < day:
+        answer = _countdown(ledger, day)
+    else:
+        answer = _inside(value, fits[-1]["low"] * scale, fits[-1]["high"] * scale)
+    return {
+        "Prediction": "3. Tracking error",
+        "Predicted": predicted,
+        "Live so far": f"{value:.1f}% a year",
+        "Answer": answer,
+    }
 
 
 def position(ledger: pd.DataFrame, expected: Expected) -> str:

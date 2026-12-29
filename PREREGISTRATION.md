@@ -373,3 +373,17 @@ regime counts and run lengths were published. The backtest's tracking error had 
 - **Three predictions, more chances to fail.** Each is judged on its own at 95%. If all three methods are right and
   independent, there is still about a 14% chance that at least one fails.
 - **Frozen together.** The first signal fixes all three. A test compares them with that commit.
+
+### What the two came out as
+
+Added on 2026-12-29, after the run and before any live signal.
+
+- **Signal path: 3% to 56% of the first 756 trading days, and it can hardly fail.** It was meant to resolve within
+  months, and it does not. Regimes last so long that after 126 days anything from 0% to 100% is ordinary. No
+  interval reaches the 50 points asked for: the one at 756 days is 53 points wide. It would catch a regime
+  that is stuck on or off, and little else.
+- **Tracking error: 10% to 21% a year on days away from XIC,** once there are 252 such days. This one can fail.
+  The intervals for all three lengths missed more than 10% of past stretches and were widened by the rule above.
+- **Added after seeing the result: the chance of 63 days away from XIC.** From the same resampled paths, it is 25%
+  by day 252, 65% by day 504 and 88% by day 756. So the tracking error is more likely to be judged
+  after two years than after one. This changes no interval and no date.

@@ -16,4 +16,11 @@ strategy:
 panel: primary  # whose backtest supplies the expected range
 checkpoints: [252, 504, 756]  # trading days at which the prediction is judged; the last decides
 min_active_days: 63  # fewer days than this away from XIC, and the answer is "not tested"
+# Two sharper predictions (PREREGISTRATION.md, section 11).
+sharper:
+  path_days: [126, 252, 504, 756]  # the first with a narrow enough interval is when it is judged
+  widest_path: 50.0  # points: an interval must rule out at least half of what could happen
+  min_signed_share: 90.0  # percent of days with a signal file, or the answer is "not tested"
+  away_days: [63, 126, 252]  # lengths for which a tracking error interval is made
+  start_by: 2027-01-29  # a later first signal needs new predictions, because the regime moves on
 min_tracking_days: 20  # tracking error is not shown before this many days

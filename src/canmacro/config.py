@@ -343,11 +343,20 @@ class LabConfig(Strict):
     interactive_resamples: int = Field(ge=500)
 
 
+class SharperConfig(Strict):
+    path_days: list[int] = Field(min_length=1)
+    widest_path: float = Field(gt=0, lt=100)
+    min_signed_share: float = Field(gt=0, le=100)
+    away_days: list[int] = Field(min_length=1)
+    start_by: dt.date
+
+
 class LiveConfig(Strict):
     strategy: dict[str, object] | None  # validated by canmacro.live.signals
     panel: Literal["primary", "secondary"]
     checkpoints: list[int] = Field(min_length=1)
     min_active_days: int = Field(ge=1)
+    sharper: SharperConfig
     min_tracking_days: int = Field(ge=2)
 
 

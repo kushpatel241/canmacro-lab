@@ -542,8 +542,25 @@ three years, the live portfolio should be worth between 0.76 and 1.46 times as m
 - **It may not be a test at all.** Outside its regime the rule holds XIC. If it has held anything else on
   fewer than 63 days, the answer is "not tested".
 
+**Two sharper predictions** were added before the start, because that range can hardly be broken:
+
+| Prediction | 95% interval | Judged | Not a test if |
+|---|---|---|---|
+| Share of days away from XIC | 3% to 56% of days | After 756 trading days, about January 2030 | More than 10% of days have no signal file |
+| Tracking error against XIC, on days away from it | 10% to 21% a year, wider with fewer than 252 such days | After 252 trading days, about January 2028, or at day 504 or 756 if there are not yet 63 days away | There are never 63 days away |
+
+- **The first can hardly fail either.** Regimes last for months: after 126 days, anything from 0% to 100% would
+  be ordinary. It would catch a regime that is stuck on or off, and little else.
+- **The second can fail.** The estimated chance that there are enough days away to judge it is 25% after 252
+  trading days, 65% after 504 and 88% after 756.
+- **Each is judged on its own.** Even if all three methods are right, there is about a 14% chance that at least one
+  prediction fails.
+
+**The choice of rule was not fully blind.** Its backtest had not been run, but this project had already published
+both sectors' results in this regime.
+
 How a backtest becomes a prediction was fixed before the run, in [PREREGISTRATION.md](PREREGISTRATION.md),
-section 10.
+sections 10 and 11.
 
 ### How it runs
 
@@ -568,8 +585,8 @@ as in the backtest. So the first return belongs to the second trading day after 
 | `portfolio_cumulative`, `benchmark_cumulative` | Value of 1 since the start |
 | `backtest_return` | The same rule rerun on that day's data, revisions included. The gap to `portfolio_return` gives the tracking error, leaving out the opening day |
 
-`scripts/prepare_live.py` publishes the backtest and the prediction. It refuses to run once a signal
-exists, and a test checks that neither the rule nor the prediction has changed since the first one.
+`scripts/prepare_live.py` publishes the backtest and the predictions. It refuses to run once a signal
+exists, and a test checks that neither the rule nor any prediction has changed since the first one.
 
 ### How the live record is proven
 

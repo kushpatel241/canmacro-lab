@@ -7,7 +7,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -30,6 +30,7 @@ class Expected:
     tests: pd.DataFrame  # the verdict and its figures, one row per panel
     metrics: pd.DataFrame  # daily metrics by panel, sample, portfolio and costs
     meta: dict[str, object]
+    sharper: dict[str, Any]  # the signal path and the tracking error
 
 
 def predict(tests: Sequence[pd.Series], marks: ValidationConfig) -> Prediction:
@@ -106,8 +107,9 @@ def save(found: Expected, folder: Path = FOLDER) -> None:
     found.path.round(6).to_csv(folder / "live_expected.csv", lineterminator="\n")
     found.tests.to_csv(folder / "live_tests.csv", index=False, lineterminator="\n")
     found.metrics.round(4).to_csv(folder / "live_metrics.csv", index=False, lineterminator="\n")
-    text = json.dumps(found.meta, indent=2) + "\n"
-    (folder / "live_expected.json").write_text(text, encoding="utf-8", newline="\n")
+    for name, values in (("expected", found.meta), ("sharper", found.sharper)):
+        text = json.dumps(values, indent=2) + "\n"
+        (folder / f"live_{name}.json").write_text(text, encoding="utf-8", newline="\n")
 
 
 def load(folder: Path = FOLDER) -> Expected:
@@ -117,4 +119,5 @@ def load(folder: Path = FOLDER) -> Expected:
     meta = json.loads((folder / "live_expected.json").read_text(encoding="utf-8"))
     tests = pd.read_csv(folder / "live_tests.csv")
     measured = pd.read_csv(folder / "live_metrics.csv")
-    return Expected(pd.read_csv(path, index_col="day"), tests, measured, meta)
+    sharper = json.loads((folder / "live_sharper.json").read_text(encoding="utf-8"))
+    return Expected(pd.read_csv(path, index_col="day"), tests, measured, meta, sharper)

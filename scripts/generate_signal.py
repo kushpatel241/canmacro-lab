@@ -108,6 +108,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
         print(f"Wrote {options.preview}. Nothing in live/ was changed.")
         return 0
     earlier = signals.read()
+    last_start = config.live.sharper.start_by
+    if not earlier and str(signal["date"]) > last_start.isoformat():
+        sys.exit(f"The predictions held for a start by {last_start}. Run scripts/prepare_live.py")
     if earlier and earlier[-1]["date"] == signal["date"]:
         print(f"The signal of {signal['date']} is already saved, so nothing was changed.")
         return 0

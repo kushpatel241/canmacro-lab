@@ -1,0 +1,93 @@
+{
+  "fixed_on": "2026-12-29",
+  "signal_path": {
+    "regime": "growth_down_inflation_up",
+    "read_at": "2026-11-30",
+    "months": 252,
+    "past_share": 30.56,
+    "judged_on_day": 756,
+    "chance_of_enough_days": {
+      "126": 8.85,
+      "252": 25.03,
+      "504": 65.25,
+      "756": 87.64
+    },
+    "block_months": 11.4,
+    "ranges": [
+      {
+        "days": 126,
+        "low": 0.0,
+        "middle": 0.0,
+        "high": 100.0,
+        "inside": 89.4737,
+        "stretches": 247,
+        "widened": 16.6667
+      },
+      {
+        "days": 252,
+        "low": 0.0,
+        "middle": 8.7302,
+        "high": 74.6032,
+        "inside": 92.5,
+        "stretches": 240,
+        "widened": 0.0
+      },
+      {
+        "days": 504,
+        "low": 0.0,
+        "middle": 20.6349,
+        "high": 62.1032,
+        "inside": 95.1754,
+        "stretches": 228,
+        "widened": 0.0
+      },
+      {
+        "days": 756,
+        "low": 2.6455,
+        "middle": 24.7354,
+        "high": 55.5556,
+        "inside": 100.0,
+        "stretches": 216,
+        "widened": 0.0
+      }
+    ]
+  },
+  "tracking_error": {
+    "days_away": 1625,
+    "backtest_away": 15.4349,
+    "backtest_all_days": 8.5733,
+    "block_days": 33.7,
+    "ranges": [
+      {
+        "days": 63,
+        "low": 8.2498,
+        "middle": 14.9428,
+        "high": 23.6622,
+        "inside": 88.2917,
+        "stretches": 1563,
+        "widened": 1.0353
+      },
+      {
+        "days": 126,
+        "low": 8.9079,
+        "middle": 15.1705,
+        "high": 22.7351,
+        "inside": 87.4667,
+        "stretches": 1500,
+        "widened": 1.0977
+      },
+      {
+        "days": 252,
+        "low": 10.4652,
+        "middle": 15.3003,
+        "high": 20.7703,
+        "inside": 78.4571,
+        "stretches": 1374,
+        "widened": 1.0667
+      }
+    ]
+  },
+  "resamples": 10000,
+  "seed": 42,
+  "input_hash": "4f6f3683e021"
+}
