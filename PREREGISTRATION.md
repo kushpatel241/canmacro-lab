@@ -138,3 +138,27 @@ two of the three tests on both panels, so it is not shown to work.**
 - Primary: p = 0.14 (fails), PBO = 0.21 (fails), deflated Sharpe = 0.97 (passes).
 - Secondary: p = 0.40 (fails), PBO = 0.25 (fails), deflated Sharpe = 0.99 (passes).
 - Two of the 30 lookbacks, 260 and 270 days, gave identical signals. Both still count as trials.
+
+## 6. Deflated Sharpe against the benchmark, added after seeing the results in section 5
+
+Decided by the project owner on 2026-12-29, **after** the first strategy's results were known.
+This entry was committed before the new figure was computed.
+
+- **Reason.** The Deflated Sharpe in section 5 compares a strategy with zero, that is, with cash. For
+  a rule that is either in XIC or in cash, that is close to uninformative: it passes whenever XIC
+  rose enough. The question is whether the rule beats XIC.
+- **What is added.** A second Deflated Sharpe on active returns: the strategy's daily net return
+  minus XIC's on the same days. The formula is the same, and N is the same registry count.
+- **Fixed here, because the request leaves it open.**
+  - It is applied to the same lookback as the first version: the one with the best net Sharpe over
+    the whole panel. It is not chosen again to suit the new measure.
+  - The variance across trials is that of their active-return Sharpe ratios on that panel, so it
+    describes the figure being deflated. Each trial's value is added to `data/trials.parquet` as a
+    new column. No row is added or removed, and no existing value changes.
+- **What counts.** "DSR vs benchmark" replaces "DSR vs cash" in the verdict, with the same pass mark
+  of 0.95. "DSR vs cash" stays visible, with a note on why it can pass while the strategy fails.
+- **Limit.** Active returns are not adjusted for risk. A rule that spends time in cash gives up part
+  of XIC's average return in exchange for less risk, and this measure counts only what it gives up.
+  The bootstrap test compares Sharpe ratios, so it does credit lower risk. The two are read together.
+- **Direction.** This can only make the verdict stricter or leave it as it is, because the strategy
+  already passes "DSR vs cash" on both panels.
