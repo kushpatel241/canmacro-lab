@@ -326,3 +326,50 @@ Added on 2026-12-29, after the run and before any live signal. `data/live_backte
 - **Added after seeing the result: how weak the test is.** That range is wide. Over three years, only a true lead
   or shortfall of about 17% a year would break it 80% of the time. So a prediction that holds up is
   weak evidence, and the page says so. This changes neither the prediction nor the range.
+
+## 11. Two sharper predictions
+
+Method fixed on 2026-12-29, before either was computed and before any live signal. The prediction in section 10
+stays exactly as published. Its range is so wide that it can hardly fail, so two are added that can.
+
+**Already known when this was written.** The backtest held energy and materials on 31% of days, and the study's
+regime counts and run lengths were published. The backtest's tracking error had not been computed.
+
+### Prediction 2: the signal path
+
+- **Measure.** The share of days in the live ledger on which the rule holds energy and materials instead of XIC.
+  It uses no returns.
+- **Method.** The primary panel's monthly regimes are resampled with the stationary bootstrap: 10,000 paths,
+  seed 42, with the block length that the usual rule gives for the on/off series. Every path starts from a past
+  month with the same regime as the latest reading, because the live record starts from a known regime. Each
+  month brings its own number of trading days. The interval holds 95% of paths.
+- **When it is judged.** Once, at the first of 126, 252, 504 or 756 trading days where the interval is no wider
+  than 50 points, so that it rules out at least half of what could happen. If none is that narrow, it is judged at
+  756 days and the page says that it can hardly fail.
+- **When it is not a test.** If more than 10% of the ledger's days have no signal file, the answer is "not
+  tested", because the daily job would then be what is measured.
+
+### Prediction 3: tracking error against XIC
+
+- **Measure.** The square root of the mean squared daily gap in return between the live portfolio and XIC, times
+  the square root of 252.
+- **Method.** The gap is zero on days when the rule holds XIC, so an interval over all days would mostly repeat
+  prediction 2. The interval is therefore made for the days away from XIC, and multiplied by the square root of the
+  live share of such days. It comes from the backtest's own days away from XIC on the primary panel, by the
+  stationary bootstrap: 10,000 resamples, seed 42, with the longer of the block lengths for the gaps and
+  their squares. It is made for 63, 126 and 252 days away, and the largest of these that the record has reached
+  is used.
+- **When it is judged.** Once, at the first of 252, 504 or 756 trading days by which the rule has been away from
+  XIC on at least 63 days. If that never happens, the answer is "not tested".
+
+### Rules for both
+
+- **Check on the past.** The published interval is compared with every past stretch of the same length. If fewer
+  than 90% fall inside, it is widened equally at both ends, in points for the share and in ratio for the tracking
+  error, until 95% do. The share found before widening is published. This check uses the same data as the
+  interval, so it can reveal a poor method but cannot prove a good one.
+- **Start date.** The first interval depends on the latest regime reading. If the first signal is not made by
+  2027-01-29, the record may not start until these predictions have been computed and published again.
+- **Three predictions, more chances to fail.** Each is judged on its own at 95%. If all three methods are right and
+  independent, there is still about a 14% chance that at least one fails.
+- **Frozen together.** The first signal fixes all three. A test compares them with that commit.
