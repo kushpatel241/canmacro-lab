@@ -224,3 +224,38 @@ Written on 2026-12-29, before any such strategy was run on real prices.
 - **2026-12-29, verdict scope restated, not changed.** For a strategy registered by the script, the
   Deflated Sharpe against the benchmark is one of the three tests that decide. Only for a strategy
   built in a session is it a diagnostic.
+
+## 9. The monthly version of the strategy builder
+
+Written on 2026-12-29, before any monthly figure was computed.
+
+- **Why.** Building a strategy needs each ETF's returns, and the app may only read committed files.
+  Daily returns rebuild Yahoo's adjusted price history, so they will not be published. The project
+  owner decided to publish monthly returns instead. [DATA_TERMS.md](DATA_TERMS.md) gives the reasoning.
+- **Where it applies.** Only where the daily file is missing, as in the public app. A copy with the daily
+  file keeps the method of section 8. The page says which one is in use. Results differ between them.
+- **Returns.** One figure per fund per month, from the close on one trade day to the close on the next.
+  Trade days are the first trading day of each month, the day after the signal. Returns between
+  calendar month-ends would assume trading at the close that produced the signal, which
+  section 8 rules out. The month in progress is left out.
+- **Price signals.** They need month-end closes, so they are worked out by the script and stored as
+  answers, not prices: whether each fund closed above its average, and each sector's momentum rank.
+  - *10-month moving average*, in place of 200 days: the average of the last ten month-end
+    closes, this month's included. It is the usual monthly form of the 200-day rule (Faber, 2007). The
+    two are close but not identical.
+  - *12-1 month momentum*: unchanged, because it already used month-end closes.
+  - *50-day average and RSI(14)*: dropped. Both need daily prices.
+- **Regime and event triggers.** Unchanged.
+- **Holding periods, samples, pass marks and verdicts.** As in section 8, including the first 60
+  months as in-sample and "fails" or "not validated" as the only answers.
+- **Execution.** Only `next_close`. The `same_close` comparison needs a second set of returns, so it
+  is not run. Each strategy is therefore five trials on each panel instead of ten.
+- **Figures.** Sharpe, Sortino and volatility use monthly returns and the square root of 12. The
+  bootstrap and PBO resample months. The worst fall is measured between trade days, so it misses
+  falls inside a month and looks smaller than the daily figure.
+- **Costs.** Charged at each trade, as before. The borrowing cost of a short is one twelfth of the annual
+  rate a month, on its value at the start of the month.
+- **Registering.** A strategy carries its version, monthly or daily, and the script judges it on
+  that version. Both kinds count towards the same N.
+- **Check to be reported.** A portfolio without shorts must grow by the same amount in both versions
+  between the same trade days, because only the sampling differs. Any gap beyond rounding is an error.
