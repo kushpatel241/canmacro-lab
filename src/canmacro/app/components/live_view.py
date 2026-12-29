@@ -147,8 +147,8 @@ def signal_path(expected: Expected, config: Config) -> str:
         ""
         if narrow
         else f" Even after {day} days the interval is wider than the {limits.widest_path:.0f} "
-        "points wanted, so **this prediction can hardly fail**. It would catch a regime that is stuck on "
-        "or off, and little else."
+        "points wanted, so **this prediction can hardly fail**. It would catch a regime that is "
+        "stuck on or off, and little else."
     )
     return (
         "**What we expect:** the rule will hold energy and materials instead of XIC on "
@@ -181,8 +181,8 @@ def tracking_error(expected: Expected, config: Config) -> str:
         "square root of the share of days away. At the past share, that is "
         f"{low:.0f}% to {high:.0f}% a year. The backtest had {error['backtest_all_days']:.1f}%.\n\n"
         f"**When it is judged:** once, after {first} trading days "
-        f"({about(first, _start(expected))} if the record starts now), if the rule has then been away from XIC on at least {least} "
-        f"days. If not, at the next of {', '.join(str(d) for d in live.checkpoints[1:])} days.\n\n"
+        f"({about(first, _start(expected))} if the record starts now), if the rule has "
+        f"then been away from XIC on at least {least} days. If not, at the next of {', '.join(str(d) for d in live.checkpoints[1:])} days.\n\n"
         "**When it is not a test:** if that never happens. The estimated chance of enough days "
         f"away is {odds}.\n\n"
         "**How strong the test is:** this one can fail. It would do so if energy and materials "
