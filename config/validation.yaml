@@ -1,0 +1,18 @@
+# Settings for the honest tests (section 9). Fixed in PREREGISTRATION.md before the first
+# strategy was run on real prices. Changing one afterwards must be logged there.
+min_train_months: 60
+test_months: 12  # each walk-forward choice is held for this long before choosing again
+cscv_blocks: 16
+resamples: 10000
+# Pass marks. A strategy must clear all three.
+max_pbo: 0.05  # the paper's suggested rejection level
+overfit_pbo: 0.5  # at or above this the verdict is "likely overfit"
+min_deflated_sharpe: 0.95
+max_p_value: 0.05  # Sharpe no better than the benchmark's
+
+# The deliberately simple strategy used to exercise the tests.
+trend:
+  family: xic_trend
+  # Hold the benchmark when its total-return price is above its average over this many trading
+  # days, otherwise hold cash. Every value is a trial.
+  lookback_days: {first: 10, last: 300, step: 10}

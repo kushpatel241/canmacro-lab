@@ -94,3 +94,38 @@ tested.
     still not rejected (p = 0.53 and p = 0.24).
 - **Short-sale proceeds earn nothing by default.** They had earned the full risk-free rate. No
   portfolio has held a short, so no result changed.
+
+## 5. The first strategy test, fixed before it was run
+
+Written on 2026-12-29, before any strategy was run on real prices. The method had been tested only
+on invented data. The settings are in `config/validation.yaml`, committed together with this entry.
+
+**Purpose.** To exercise the four honest tests on something simple. The strategy is a well-known
+rule, chosen because it is trivial, not because it is expected to work.
+
+- **Rule.** Hold XIC when its total-return price is above its own moving average at the month-end
+  close, otherwise hold cash at the Bank of Canada rate. Trade at the next day's close, with costs
+  of 10 basis points.
+- **Variants.** 30 lookbacks: 10 to 300 trading days, in steps of 10. The PBO paper asks for many
+  more than 10 variants.
+- **Trials.** 30 lookbacks on two panels in two execution modes make 120 registered trials.
+  `same_close` is not achievable for this rule. It is run only to show the size of the bias, and
+  those trials still count. All 120 count towards N, although closely related variants are not
+  independent. That lowers the Deflated Sharpe Ratio, so it errs on the cautious side.
+- **Walk-forward.** At least 60 full months of training, expanding by 12 months at a time. Each time,
+  the lookback with the best net Sharpe ratio so far is held for the next 12 months. In-sample is the
+  average training Sharpe of the chosen lookbacks. Out-of-sample is one joined portfolio.
+- **PBO.** 16 blocks, over all days of the panel, on net returns above the risk-free rate.
+- **Deflated Sharpe.** Applied to the lookback with the best net Sharpe over the whole panel. N is
+  the registry's count for the family. The variance is taken across the trials on that panel.
+- **Bootstrap.** 10,000 resamples, seed 42, out-of-sample days only, net, against XIC on the same
+  days. The block length is the longest that the autocorrelation rule gives for the strategy, XIC,
+  and the gap between them.
+- **Pass marks**, applied to `next_close` on each panel separately. All three are needed:
+  1. p-value below 0.05 that the Sharpe ratio is no better than XIC's.
+  2. PBO below 0.05, the level the paper suggests. At 0.5 or more the verdict is "likely overfit".
+  3. Deflated Sharpe above 0.95.
+- **What the Deflated Sharpe cannot show.** It compares with zero, not with the market. A rule that
+  mostly holds XIC can score well just because XIC rose. Only the first test asks whether it beats
+  XIC.
+- **What will be reported.** Every variant, on both panels, whatever the result.
