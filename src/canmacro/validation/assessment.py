@@ -159,7 +159,7 @@ def _until(book: engine.Book, day: pd.Timestamp) -> engine.Book:
 
 def deflated_from(test: pd.Series, against: registry.Against) -> deflated_sharpe.Deflated:
     """Rebuild one Deflated Sharpe from a saved row."""
-    names = [f.name for f in fields(deflated_sharpe.Deflated)]
+    names = [f.name for f in fields(deflated_sharpe.Deflated) if f.name != "periods"]
     return deflated_sharpe.Deflated(**{n: test[f"{against}_{n}"] for n in names})
 
 
@@ -333,6 +333,7 @@ def _tests(run: Run, config: Config, counted: registry.Family) -> dict[str, obje
         for key, value in asdict(
             deflated_sharpe.deflate(returns, counted, run.panel, against)
         ).items()
+        if key != "periods"
     }
     return {
         **run.tag,

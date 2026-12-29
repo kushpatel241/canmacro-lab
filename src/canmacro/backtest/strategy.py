@@ -21,14 +21,16 @@ Trigger = Literal[
 ]
 PRICE_TRIGGERS = get_args(Trigger)[2:]
 Otherwise = Literal["cash", "benchmark", "sectors"]
+Basis = Literal["daily", "monthly"]
 
 
 class Strategy(Strict):
     """Each sector owns a slot. It holds its weight while the trigger is on, and the slot goes to
     `otherwise` while it is off. Whatever is not invested is cash."""
 
+    basis: Basis = "daily"  # which returns it is tested on (PREREGISTRATION.md, section 9)
     trigger: Trigger
-    # A regime or event id, a number of days, an RSI level, or how many top ranks count.
+    # A regime or event id, a number of days or months, an RSI level, or how many top ranks count.
     setting: str | int
     # Whose price a moving average or RSI reads. "each" switches every sector separately.
     watch: Literal["benchmark", "each"] = "each"
@@ -48,6 +50,8 @@ class Strategy(Strict):
             raise ValueError("a weight is larger than its slot")
         if isinstance(self.setting, str) != (self.trigger in ("regime", "event")):
             raise ValueError(f"{self.setting!r} is not a setting for {self.trigger}")
+        if self.basis == "monthly" and self.trigger.startswith("rsi"):
+            raise ValueError("RSI needs daily prices, which this version does not have")
         if self.trigger == "momentum_rank" and not 1 <= int(self.setting) < len(self.slots):
             raise ValueError("a momentum rank needs more sectors than top ranks")
         return self
@@ -92,6 +96,17 @@ class Signals:
     episodes: pd.DataFrame  # event id and date
 
 
+@dataclass(frozen=True)
+class MonthlySignals:
+    """What triggers read where daily prices cannot be published. One row per month-end."""
+
+    above: pd.DataFrame  # 1 or 0: did each fund close above its average of month-end closes
+    ranks: pd.DataFrame  # 12-1 month momentum among all sectors, 1 is best
+    regimes: pd.Series
+    episodes: pd.DataFrame
+    average_months: int
+
+
 def rsi(price: pd.Series, days: int) -> pd.Series:
     """Wilder's relative strength index: a plain average first, then his smoothing."""
     moves = price.dropna().diff().iloc[1:]
@@ -124,23 +139,55 @@ def _reading(strategy: Strategy, price: pd.Series, rsi_days: int) -> pd.Series:
     return on.astype(float)
 
 
+def _macro(
+    strategy: Strategy, ends: pd.DatetimeIndex, regimes: pd.Series, episodes: pd.DataFrame
+) -> pd.DataFrame:
+    """Regime and event triggers. They are the same in both versions."""
+    if strategy.trigger == "regime":
+        missing = ends[(ends >= regimes.index[0]) & ~ends.isin(regimes.index)]
+        if len(missing):
+            raise DataError(f"No regime is saved for {missing[0]:%Y-%m-%d}. Rerun the study.")
+        one = (regimes.reindex(ends).dropna() == strategy.setting).astype(float)
+    else:
+        mine = episodes.loc[episodes["id"] == strategy.setting, "date"]
+        months = pd.DatetimeIndex(mine).to_period("M")
+        one = pd.Series(ends.to_period("M").isin(months), index=ends).astype(float)
+    return pd.DataFrame(dict.fromkeys(strategy.slots, one))
+
+
+def triggered_monthly(strategy: Strategy, signals: MonthlySignals) -> pd.DataFrame:
+    """The same answer as `triggered`, read from the published monthly signals."""
+    tickers = list(strategy.slots)
+    match strategy.trigger:
+        case "regime" | "event":
+            ends = pd.DatetimeIndex(signals.above.index)
+            found = _macro(strategy, ends, signals.regimes, signals.episodes)
+        case "momentum_rank":
+            # Ranking the ranks keeps the order when only some sectors are chosen.
+            place = signals.ranks[tickers].dropna().rank(axis=1)
+            found = (place <= int(strategy.setting)).astype(float)
+        case "above_average" | "below_average":
+            if strategy.setting != signals.average_months:
+                raise ValueError(f"only the {signals.average_months}-month average is available")
+            watched = tickers
+            if strategy.watch == "benchmark":
+                watched = [str(signals.above.columns[0])] * len(tickers)
+            above = pd.DataFrame(
+                {t: signals.above[w] for t, w in zip(tickers, watched, strict=True)}
+            )
+            found = above if strategy.trigger == "above_average" else 1 - above
+        case _:
+            raise ValueError("RSI needs daily prices")
+    return found.dropna()
+
+
 def triggered(strategy: Strategy, signals: Signals, rsi_days: int) -> pd.DataFrame:
     """1 or 0 for each sector at every month-end from the first at which all can be told."""
     prices, tickers = signals.prices, list(strategy.slots)
     ends = complete_month_ends(pd.DatetimeIndex(prices.index))
     match strategy.trigger:
-        case "regime":
-            known = signals.regimes
-            missing = ends[(ends >= known.index[0]) & ~ends.isin(known.index)]
-            if len(missing):
-                raise DataError(f"No regime is saved for {missing[0]:%Y-%m-%d}. Rerun the study.")
-            one = (known.reindex(ends).dropna() == strategy.setting).astype(float)
-            found = pd.DataFrame(dict.fromkeys(tickers, one))
-        case "event":
-            mine = signals.episodes.loc[signals.episodes["id"] == strategy.setting, "date"]
-            months = pd.DatetimeIndex(mine).to_period("M")
-            hit = pd.Series(ends.to_period("M").isin(months), index=ends).astype(float)
-            found = pd.DataFrame(dict.fromkeys(tickers, hit))
+        case "regime" | "event":
+            found = _macro(strategy, ends, signals.regimes, signals.episodes)
         case "momentum_rank":
             # Twelve months back to one month back, which leaves out the latest month.
             monthly = prices.loc[ends, tickers]

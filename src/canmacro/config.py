@@ -336,6 +336,7 @@ class LabConfig(Strict):
     family: str
     hold_months: list[int] = Field(min_length=2)
     average_days: list[int]
+    average_months: int = Field(ge=2)
     rsi_days: int = Field(ge=2)
     rsi_high: int = Field(gt=50, lt=100)
     rsi_low: int = Field(gt=0, lt=50)

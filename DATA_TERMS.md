@@ -21,11 +21,32 @@ figures were used for and whether the check passed.
 | [Federal Reserve Board](https://www.federalreserve.gov/disclaimer.htm) | GZ credit spread, excess bond premium | **Yes**, `data/vintages/ebp/` | Unless otherwise indicated, information on the Board's website is in the public domain. |
 | [US Energy Information Administration](https://www.eia.gov/about/copyrights_reuse.php) | WTI crude oil | Allowed, not done | US government publications are in the public domain. |
 | [US Treasury](https://home.treasury.gov/utility/site-policies-and-notices) | US term spread | Allowed, not done | A US government source. Its site policies page has no reuse statement. |
-| [Yahoo](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html), via yfinance | ETF prices | **No** | The general terms prohibit automated access and redistribution without permission. yfinance is an unofficial client. The project owner has accepted this, provided it is disclosed, prices are cached, and raw prices are never committed. Only scripts contact Yahoo, never the app. Daily returns are treated like prices and are not committed, because they rebuild the adjusted prices apart from the starting level. |
+| [Yahoo](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html), via yfinance | ETF prices | **No** | The general terms prohibit automated access and redistribution without permission. yfinance is an unofficial client. The project owner has accepted this, provided it is disclosed, prices are cached, and raw prices are never committed. Only scripts contact Yahoo, never the app. Daily returns are not committed, but monthly ones are. The section below explains why. |
 
 Source notice: Source: Statistics Canada, Tables 10-10-0008-01, 10-10-0139-01, 14-10-0287-01 and
 18-10-0004-01. Reproduced and distributed on an "as is" basis with the permission of Statistics
 Canada.
+
+## Where the line is drawn on ETF returns
+
+Yahoo's terms bar redistributing its data without permission, and it has not given any. Anything
+published here that was computed from its prices is therefore a judgment, and this is the reasoning.
+
+| Series | Published? | Why |
+|---|---|---|
+| Daily prices | **No** | This is the data itself. |
+| Daily total returns, full history | **No** | About 5,300 figures per fund. Multiplied together, they rebuild the whole adjusted price history apart from its starting level, so publishing them is the same as publishing the prices. A test on this project's own file recovered them to 14 decimal places. |
+| Monthly total returns | **Yes**, `data/monthly/` | About 250 figures per fund. They rebuild one level a month and nothing in between, so they cannot replace the source. Each is this project's own calculation, from one of its trade days to the next. Fund companies also publish returns for standard periods themselves. |
+| Monthly signals | **Yes**, same file | Whether a fund closed above its 10-month average, and each sector's momentum rank. No price can be recovered from them. |
+| XIC's daily return in the live record | **Yes**, `live/ledger.csv`, from launch onwards | One figure a day for one fund, only for days after the launch. No history is published. Without a benchmark the live record would mean nothing. |
+
+Three limits on this reasoning:
+
+- It is a reading of the terms by the project's owner, not permission from Yahoo and not legal advice.
+- The live record grows. After several years it will hold a long run of XIC's daily returns, and
+  the question should then be asked again.
+- If Yahoo objects, the monthly file and the ledger's benchmark column would have to be removed. The
+  code to rebuild them would stay.
 
 ## Read in a browser, never by code
 

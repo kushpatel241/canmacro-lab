@@ -36,8 +36,8 @@ def _sharpes(total: Floats, squares: Floats, n: int) -> Floats:
     return result
 
 
-def estimate(excess: pd.DataFrame, blocks: int = 16) -> Overfitting:
-    """`excess` holds daily returns above the risk-free rate, one column per variant."""
+def estimate(excess: pd.DataFrame, blocks: int = 16, periods: int = TRADING_DAYS) -> Overfitting:
+    """`excess` holds daily or monthly returns above the risk-free rate, one column per variant."""
     rows, variants = excess.shape
     if blocks < 2 or blocks % 2:
         raise ValueError("CSCV needs an even number of blocks")
@@ -68,7 +68,7 @@ def estimate(excess: pd.DataFrame, blocks: int = 16) -> Overfitting:
     rank = below + (tied.sum(axis=1) + 1) / 2  # 1 is worst; ties share the average rank
     relative = rank / (variants + 1)
     logit = np.log(relative / (1 - relative))
-    scale = np.sqrt(TRADING_DAYS)
+    scale = np.sqrt(periods)
     return Overfitting(
         float((logit <= 0).mean()),
         len(chosen),

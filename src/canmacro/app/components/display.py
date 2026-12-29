@@ -358,6 +358,13 @@ def references(found: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+MONTHLY_METRIC_NOTE = (
+    "Returns are monthly, from one trade day to the next, and include distributions. CAGR uses "
+    "calendar time. Volatility, Sharpe and Sortino are annualized with the square root of 12. The "
+    "worst fall is measured between trade days, so it misses falls inside a month and looks "
+    "smaller than the daily figure. Cash earns the Bank of Canada overnight target. Turnover "
+    "adds up absolute weight changes, including the first purchase."
+)
 TIMING_NOTE = (
     "**Execution:** a signal known at one day's close is traded at the next day's close "
     "(`next_close`), and that mode governs. `same_close` would assume execution in the closing "

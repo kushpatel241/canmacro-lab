@@ -1,6 +1,7 @@
 """Performance metrics, with the conventions fixed in section A3 of the brief.
 
-Sharpe, Sortino and volatility use daily returns and sqrt(252). CAGR uses calendar time, the
+Sharpe, Sortino and volatility use daily returns and sqrt(252), or monthly returns and sqrt(12)
+where only those can be published (PREREGISTRATION.md, section 9). CAGR uses calendar time, the
 convention fund companies publish. The risk-free rate is the Bank of Canada overnight target.
 """
 
@@ -12,7 +13,9 @@ import pandas as pd
 from canmacro.backtest.engine import Book
 
 TRADING_DAYS = 252
+MONTHS = 12
 DAYS_PER_YEAR = 365.25
+FLAT = 1e-12  # returns that vary less than this differ only by rounding
 
 
 @dataclass(frozen=True)
@@ -46,17 +49,17 @@ def cagr(returns: pd.Series, opened: pd.Timestamp) -> float:
     return float(100 * ((1 + returns).prod() ** (1 / span) - 1))
 
 
-def sharpe(excess: pd.Series) -> float:
+def sharpe(excess: pd.Series, periods: int = TRADING_DAYS) -> float:
     spread = excess.std(ddof=1)
-    return float(excess.mean() / spread * np.sqrt(TRADING_DAYS)) if spread > 0 else float("nan")
+    return float(excess.mean() / spread * np.sqrt(periods)) if spread > FLAT else float("nan")
 
 
-def sortino(excess: pd.Series) -> float:
+def sortino(excess: pd.Series, periods: int = TRADING_DAYS) -> float:
     """Like Sharpe, but only shortfalls below the risk-free rate count as risk."""
     downside = float(np.sqrt((np.minimum(excess, 0) ** 2).mean()))
-    if downside == 0:
+    if downside <= FLAT:
         return float("nan")
-    return float(excess.mean() / downside * np.sqrt(TRADING_DAYS))
+    return float(excess.mean() / downside * np.sqrt(periods))
 
 
 def max_drawdown(returns: pd.Series, opened: pd.Timestamp) -> float:
@@ -86,17 +89,21 @@ def calendar_years(returns: pd.Series, opened: pd.Timestamp) -> pd.Series:
     return (100 * (by_year.prod() - 1))[by_year.size() == 12]
 
 
-def summarise(book: Book, benchmark: Book, risk_free: pd.Series) -> Metrics:
+def summarise(
+    book: Book, benchmark: Book, risk_free: pd.Series, periods: int = TRADING_DAYS
+) -> Metrics:
     """Metrics for one book. Pass the book itself as the benchmark to describe the benchmark."""
     excess = book.returns - risk_free.loc[book.returns.index]
     span = years(book)
-    ours, theirs = monthly(book.returns, book.opened), monthly(benchmark.returns, benchmark.opened)
+    ours, theirs = book.returns, benchmark.returns
+    if periods != MONTHS:
+        ours, theirs = monthly(ours, book.opened), monthly(theirs, benchmark.opened)
     return_, fall = cagr(book.returns, book.opened), max_drawdown(book.returns, book.opened)
     return Metrics(
         cagr=return_,
-        volatility=float(100 * book.returns.std(ddof=1) * np.sqrt(TRADING_DAYS)),
-        sharpe=sharpe(excess),
-        sortino=sortino(excess),
+        volatility=float(100 * book.returns.std(ddof=1) * np.sqrt(periods)),
+        sharpe=sharpe(excess, periods),
+        sortino=sortino(excess, periods),
         max_drawdown=fall,
         calmar=return_ / abs(fall) if fall else float("nan"),
         hit_rate=float("nan") if book is benchmark else float(100 * (ours > theirs).mean()),

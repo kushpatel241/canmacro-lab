@@ -223,6 +223,8 @@ def test_samples_split_after_sixty_months_and_add_up(data: market.Market) -> Non
         metrics.sharpe(net.loc[net.index > split])
     )
     assert result.paths["strategy"].iloc[0] == 1
+    # Rounding noise on a portfolio that only holds cash is not a Sharpe ratio.
+    assert np.isnan(metrics.sharpe(pd.Series([1e-17, 0.0, -1e-17, 2e-17])))
     assert result.paths["gross_exposure"].max() < 1.1
 
 
@@ -308,8 +310,8 @@ def test_testing_more_can_only_raise_the_bar() -> None:
     assert all(a < b for a, b in pairwise(levels))
 
 
-def _open(monkeypatch: pytest.MonkeyPatch, data: market.Market) -> AppTest:
-    monkeypatch.setattr(market, "load", lambda: data)
+def _open(monkeypatch: pytest.MonkeyPatch, data: market.Market | market.Monthly) -> AppTest:
+    monkeypatch.setattr(market, "read", lambda: data)
     builder._series.clear()
     return AppTest.from_file(str(PAGE), default_timeout=120).run()
 
@@ -321,6 +323,8 @@ def test_page_builds_tests_and_counts_a_strategy(
     app = _open(monkeypatch, data)
     assert not app.exception
     assert app.metric[1].value == "0"
+    assert any("Data in use: daily returns" in i.value for i in app.info)
+    assert "rsi_above" in lab_view.triggers("daily")
     app.selectbox(key="trigger").set_value("above_average").run()
     app.button(key="test").click().run()
     assert not app.exception
@@ -394,7 +398,7 @@ def test_page_explains_when_the_return_series_is_not_included(
     def absent() -> market.Market:
         raise DataError("this copy of the project does not include the daily return series")
 
-    monkeypatch.setattr(market, "load", absent)
+    monkeypatch.setattr(market, "read", absent)
     builder._series.clear()
     app = AppTest.from_file(str(PAGE), default_timeout=120).run()
     assert not app.exception
@@ -457,6 +461,130 @@ def test_saved_returns_give_the_same_signals_and_results(
     gap.loc["2015-06-30", OIL] = np.nan
     with pytest.raises(DataError, match="price is missing"):
         market.save(replace(data, signals=replace(data.signals, prices=gap)), tmp_path)
+
+
+def _monthly(data: market.Market) -> market.Monthly:
+    return market.to_monthly(data, CONFIG)
+
+
+@pytest.mark.parametrize("panel", ["primary", "secondary"])
+@pytest.mark.parametrize("trigger", [("regime", REGIMES[0]), ("event", "boc_cut"), ("rank", 1)])
+@pytest.mark.parametrize("otherwise", ["cash", "benchmark"])
+def test_monthly_version_grows_by_the_same_amount_as_the_daily_one(
+    data: market.Market, panel: str, trigger: tuple[str, str | int], otherwise: str
+) -> None:
+    kind = "momentum_rank" if trigger[0] == "rank" else trigger[0]
+    rest = {"trigger": kind, "setting": trigger[1], "otherwise": otherwise, "hold_months": 3}
+    daily = _run(_build("long cash long", **rest), data, panel)
+    monthly = lab.run(
+        _build("long cash long", basis="monthly", **rest), panel, CONFIG, _monthly(data), 500
+    )
+    assert monthly.periods == 12
+    ours, theirs = monthly.paths, daily.paths.reindex(monthly.paths.index)
+    for column in ("strategy", "benchmark"):
+        assert ours[column].to_numpy() == pytest.approx(theirs[column].to_numpy(), rel=1e-4)
+    assert monthly.test["time_on"] == pytest.approx(daily.test["time_on"], abs=0.5)
+    # Only the sampling differs, so the split falls one trading day later.
+    first, second = (pd.Timestamp(str(x.test["split"])) for x in (daily, monthly))
+    assert 0 < (second - first).days < 6
+
+
+def test_monthly_signals_agree_with_a_direct_calculation(data: market.Market) -> None:
+    monthly, prices = _monthly(data), data.signals.prices
+    day, ends = pd.Timestamp("2012-05-31"), complete_month_ends(pd.DatetimeIndex(prices.index))
+    last_ten = prices.loc[ends[ends <= day][-10:]]
+    strategy = _build(basis="monthly", trigger="above_average", setting=10)
+    above = design.triggered_monthly(strategy, monthly.signals).loc[day]
+    below = design.triggered_monthly(
+        strategy.model_copy(update={"trigger": "below_average"}), monthly.signals
+    ).loc[day]
+    for ticker in THREE:
+        assert above[ticker] == float(prices.loc[day, ticker] > last_ten[ticker].mean())
+        assert below[ticker] == 1 - above[ticker]
+    shared = strategy.model_copy(update={"watch": "benchmark"})
+    expected = float(prices.loc[day, "XIC.TO"] > last_ten["XIC.TO"].mean())
+    assert (design.triggered_monthly(shared, monthly.signals).loc[day] == expected).all()
+    # Momentum is the same signal in both versions.
+    for setting in (1, 2):
+        rank = _build(trigger="momentum_rank", setting=setting)
+        old = design.triggered(rank, data.signals, RSI_DAYS)
+        new = design.triggered_monthly(rank, monthly.signals)
+        pd.testing.assert_frame_equal(new, old.loc[new.index[0] : new.index[-1]], check_freq=False)
+    with pytest.raises(ValueError, match="only the 10-month average is"):
+        design.triggered_monthly(strategy.model_copy(update={"setting": 200}), monthly.signals)
+
+
+def test_monthly_signals_never_use_later_prices(data: market.Market) -> None:
+    cut, altered = pd.Timestamp("2015-06-30"), data.signals.prices.copy()
+    altered.loc[altered.index > cut] *= 3
+    changed = replace(data, signals=replace(data.signals, prices=altered))
+    before, after = _monthly(data), _monthly(changed)
+    for part in ("above", "ranks"):
+        one, two = (getattr(m.signals, part).loc[:cut] for m in (before, after))
+        pd.testing.assert_frame_equal(one, two)
+    # The signal of the last month-end is traded on the following day, never on its own.
+    ends, traded = before.signals.above.index, before.returns.index
+    assert (traded > ends).all()
+    assert (np.asarray(pd.TimedeltaIndex(traded - ends).days) < 6).all()
+
+
+def test_published_file_holds_no_prices_and_nothing_daily(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, data: market.Market
+) -> None:
+    saved = study.load()
+    dated = replace(saved, meta={**saved.meta, "data_as_of": data.as_of})
+    monkeypatch.setattr(study, "load", lambda: dated)
+    monthly = _monthly(data)
+    market.save_monthly(monthly, tmp_path)
+    back = market.load_monthly(tmp_path)
+    pd.testing.assert_frame_equal(back.returns, monthly.returns, check_names=False)
+    pd.testing.assert_frame_equal(back.signals.above, monthly.signals.above, check_names=False)
+    pd.testing.assert_frame_equal(back.signals.ranks, monthly.signals.ranks, check_names=False)
+    monkeypatch.setattr(study, "load", lambda: saved)
+    with pytest.raises(DataError, match="Run scripts/export_lab_series"):
+        market.load_monthly(tmp_path)
+    with pytest.raises(ValueError, match="needs monthly data"):
+        lab.run(_build(basis="monthly"), "primary", CONFIG, data, 500)
+
+
+def test_committed_monthly_file_is_limited_to_what_was_agreed() -> None:
+    table = pd.read_csv(market.PUBLISHED / "returns.csv", parse_dates=["month_end", "traded"])
+    assert table["traded"].dt.to_period("M").is_unique  # one row a month
+    returns = table.filter(like=" return").drop(columns="cash return")
+    assert returns.abs().max().max() < 1  # returns, not price levels
+    before = table["traded"] <= pd.Timestamp("2006-01-31")
+    assert returns[before].isna().all(axis=None)
+    assert returns[~before]["XIC.TO return"].notna().all()
+    kinds = ("month_end", "traded", " return", " above average", " momentum rank")
+    assert all(str(c).endswith(kinds) for c in table)
+    assert market.load_monthly().input_hash
+    ignored = subprocess.run(
+        ["git", "check-ignore", "data/lab/returns.parquet"], cwd=ROOT, capture_output=True
+    )
+    assert ignored.returncode == 0
+
+
+def test_monthly_page_says_what_it_uses_and_what_it_leaves_out(
+    monkeypatch: pytest.MonkeyPatch, data: market.Market
+) -> None:
+    app = _open(monkeypatch, _monthly(data))
+    assert not app.exception
+    note = next(i.value for i in app.info if "Data in use: monthly returns" in i.value)
+    assert "RSI are not offered" in note
+    assert "may not be redistributed" in note
+    assert not [o for o in app.selectbox(key="trigger").options if "RSI" in o]
+    app.selectbox(key="trigger").set_value("above_average").run()
+    assert any("usual monthly form of the 200-day rule" in c.value for c in app.caption)
+    app.button(key="test").click().run()
+    assert not app.exception
+    assert app.metric[1].value == "10"  # one execution mode
+    assert any("10-month average" in m.value for m in app.markdown)
+    assert any("square root of 12 months" in c.value for c in app.caption)
+    assert not any("same_close" in m.value and "Execution" in m.value for m in app.markdown[:20])
+    tried = json.loads(app.session_state[session.TRIED][0])
+    assert tried["basis"] == "monthly"
+    with pytest.raises(ValueError, match="RSI needs daily prices"):
+        _build(basis="monthly", trigger="rsi_above", setting=70)
 
 
 def test_deflated_sharpe_decides_for_registered_strategies_only() -> None:

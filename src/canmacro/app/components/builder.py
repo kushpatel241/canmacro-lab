@@ -7,7 +7,7 @@ import streamlit as st
 from pydantic import ValidationError
 
 from canmacro.app.components import charts, display, lab_view, session
-from canmacro.backtest.strategy import Strategy
+from canmacro.backtest.strategy import Basis, Strategy
 from canmacro.config import Config
 from canmacro.data import DataError
 from canmacro.validation import assessment, deflated_sharpe, lab, market, registry
@@ -18,24 +18,27 @@ AGAINST: tuple[registry.Against, ...] = ("benchmark", "cash")
 
 @st.cache_data(ttl=12 * 3600, max_entries=60, show_spinner="Running the tests…")
 def evaluate(
-    text: str, panel: str, resamples: int, input_hash: str, _config: Config, _data: market.Market
+    text: str,
+    panel: str,
+    resamples: int,
+    input_hash: str,
+    _config: Config,
+    _data: market.Market | market.Monthly,
 ) -> lab.Result:
     """Cached on the strategy itself and on the data it was run with."""
     strategy = Strategy.model_validate_json(text)
-    return lab.evaluate(strategy, panel, _config, _data.signals, _data.policy_rate, resamples)
+    return lab.run(strategy, panel, _config, _data, resamples)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def _series() -> market.Market:
-    return market.load()
+def _series() -> market.Market | market.Monthly:
+    return market.read()
 
 
-def _trigger(config: Config, sectors: int) -> dict[str, Any]:
-    marks = config.validation.lab
-    kind = st.selectbox(
-        "When", list(lab_view.TRIGGERS), format_func=lambda k: lab_view.TRIGGERS[k], key="trigger"
-    )
-    chosen: dict[str, Any] = {"trigger": kind}
+def _trigger(config: Config, sectors: int, basis: Basis) -> dict[str, Any]:
+    marks, offered = config.validation.lab, lab_view.triggers(basis)
+    kind = st.selectbox("When", list(offered), format_func=lambda k: offered[k], key="trigger")
+    chosen: dict[str, Any] = {"basis": basis, "trigger": kind}
     if kind == "regime":
         labels = {r.id: r.label for r in config.regimes.regimes}
         chosen["setting"] = st.selectbox(
@@ -61,6 +64,9 @@ def _trigger(config: Config, sectors: int) -> dict[str, Any]:
         if kind.startswith("rsi"):
             chosen["setting"] = marks.rsi_high if kind == "rsi_above" else marks.rsi_low
             st.caption(f"The level is {chosen['setting']}, read at the last close of the month.")
+        elif basis == "monthly":
+            chosen["setting"] = marks.average_months
+            st.caption(lab_view.AVERAGE_NOTE)
         else:
             chosen["setting"] = st.radio(
                 "Average over",
@@ -79,7 +85,7 @@ def _trigger(config: Config, sectors: int) -> dict[str, Any]:
     return chosen
 
 
-def _form(config: Config) -> Strategy | None:
+def _form(config: Config, basis: Basis) -> Strategy | None:
     """Every widget. Returns a strategy only when the button is pressed and it is valid."""
     names, sectors = display.sector_names(config), config.sectors
     options = [sectors.sectors[s].ticker for s in sectors.panels.secondary.sectors]
@@ -126,7 +132,7 @@ def _form(config: Config) -> Strategy | None:
         else:
             st.caption("Each sector gets an equal share of the portfolio.")
     with left:
-        rest = _trigger(config, len(chosen))
+        rest = _trigger(config, len(chosen), basis)
         rest["otherwise"] = st.radio(
             "While the trigger is off, hold",
             list(lab_view.OTHERWISE),
@@ -171,11 +177,16 @@ def _diagnostics(
     registered = registry.everything()
     borrowed, total = {}, {}
     for against in AGAINST:
-        returns = result.returns[against]
+        returns, periods = result.returns[against], result.periods
         alone = float(registered.sharpes(panel, against).std(ddof=1))
-        borrowed[str(against)] = deflated_sharpe.deflate_borrowed(returns, alone, registered.count)
+        borrowed[str(against)] = deflated_sharpe.deflate_borrowed(
+            returns, alone, registered.count, periods
+        )
         total[str(against)] = deflated_sharpe.deflate_borrowed(
-            returns, session.spread(panel, against), registered.count + session.count()
+            returns,
+            session.spread(panel, against),
+            registered.count + session.count(),
+            periods,
         )
     return borrowed, total
 
@@ -190,12 +201,14 @@ def show(config: Config, costs: dict[str, float], periods: pd.DataFrame) -> None
             "The registered example in the other tab still works."
         )
         return
-    fresh = _form(config)
+    basis: Basis = "monthly" if isinstance(data, market.Monthly) else "daily"
+    st.info(lab_view.basis_note(basis))
+    fresh = _form(config, basis)
     if fresh is not None:
         st.session_state[CURRENT] = fresh.model_dump_json()
         session.note_strategy(fresh)
     if CURRENT not in st.session_state:
-        st.info(f"Nothing has been tested yet. {lab_view.COUNT_NOTE}")
+        st.info(f"Nothing has been tested yet. {lab_view.count_note(basis)}")
         return
 
     text: str = st.session_state[CURRENT]
@@ -243,8 +256,8 @@ def show(config: Config, costs: dict[str, float], periods: pd.DataFrame) -> None
             f"**{panel.capitalize()} panel, {test['opened']} to {test['last']}**\n\n{box}"
         )
     st.caption(
-        f"Strategy data as of {data.as_of}, seed {config.costs.random_seed}, {resamples:,} "
-        f"resamples, input hash {data.input_hash}. {lab_view.COUNT_NOTE}"
+        f"Strategy data: {basis} returns to {data.as_of}, seed {config.costs.random_seed}, "
+        f"{resamples:,} resamples, input hash {data.input_hash}. {lab_view.count_note(basis)}"
     )
     st.markdown(display.RISK_NOTE)
     for panel, result in results.items():
@@ -265,18 +278,19 @@ def show(config: Config, costs: dict[str, float], periods: pd.DataFrame) -> None
     st.plotly_chart(charts.equity(shown.paths, str(shown.test["split"])), key="equity")
     st.plotly_chart(charts.drawdown(shown.paths), key="drawdown")
     st.plotly_chart(charts.exposure(shown.paths), key="exposure")
-    st.caption(lab_view.exposure_note(shown.paths))
+    st.caption(lab_view.exposure_note(shown.paths, shown.periods))
     if strategy.shorts:
         st.markdown(f"**Shorts:** {display.short_note(costs)}")
     st.subheader("All metrics")
     st.table(lab_view.measures(shown.metrics), hide_index=True)
-    st.caption(display.METRIC_NOTE)
+    st.caption(display.METRIC_NOTE if basis == "daily" else display.MONTHLY_METRIC_NOTE)
     st.subheader("Every holding period that was run")
     st.table(lab_view.holding_periods(shown.holding, strategy), hide_index=True)
     st.caption("After costs, whole period. Picking the best line afterwards is overfitting.")
-    st.subheader("Does execution timing matter?")
-    st.markdown(display.TIMING_NOTE)
-    st.table(lab_view.timing(shown.timing), hide_index=True)
+    if basis == "daily":
+        st.subheader("Does execution timing matter?")
+        st.markdown(display.TIMING_NOTE)
+        st.table(lab_view.timing(shown.timing), hide_index=True)
     st.subheader("Why these sectors might respond")
     names = display.sector_names(config)
     for sector in config.sectors.sectors.values():

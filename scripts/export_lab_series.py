@@ -1,4 +1,7 @@
-"""Save the daily return series that the Strategy Lab reads, so the app never fetches data."""
+"""Save the return series that the Strategy Lab reads, so the app never fetches data.
+
+The daily file stays on this computer. The monthly one is committed and used by the public app.
+"""
 
 import logging
 import sys
@@ -34,8 +37,10 @@ def fetch() -> market.Market:
 
 def main() -> int:
     logging.basicConfig(level=logging.WARNING)
-    market.save(fetch())
-    print(f"Saved {market.FOLDER}")
+    data = fetch()
+    market.save(data)
+    market.save_monthly(market.to_monthly(data, load_config()))
+    print(f"Saved {market.FOLDER} (not committed) and {market.PUBLISHED} (commit this one)")
     return 0
 
 

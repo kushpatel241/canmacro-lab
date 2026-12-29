@@ -2,7 +2,8 @@
 
 The probability that a strategy's true Sharpe ratio is above what the luckiest of N worthless
 trials would be expected to show. Equations 1 and 2 were read in the paper, and the tests
-reproduce its worked example. Sharpe ratios inside the formulas are per day, not annualized.
+reproduce its worked example. Sharpe ratios inside the formulas are per day or per month, not
+annualized.
 
 The paper asks for independent trials. Variants of one rule are not independent, so counting
 every one of them overstates N, which lowers the result. It errs on the cautious side.
@@ -31,6 +32,7 @@ class Deflated:
     observations: int
     skew: float
     kurtosis: float  # 3 for a normal distribution
+    periods: int = TRADING_DAYS  # returns per year
 
     def with_more_trials(self, extra: int) -> "Deflated":
         """The same result had `extra` more trials been run, with their spread unchanged."""
@@ -38,7 +40,7 @@ class Deflated:
             return self
         total = self.trials + extra
         rise = expected_maximum(1.0, total) / expected_maximum(1.0, self.trials)
-        scale, threshold = np.sqrt(TRADING_DAYS), self.threshold * rise
+        scale, threshold = np.sqrt(self.periods), self.threshold * rise
         found = probability(
             self.sharpe / scale, threshold / scale, self.observations, self.skew, self.kurtosis
         )
@@ -61,9 +63,9 @@ def probability(
     return float(stats.norm.cdf((sharpe - threshold) * np.sqrt(observations - 1) / np.sqrt(spread)))
 
 
-def _apply(excess: pd.Series, variance: float, trials: int) -> Deflated:
-    """`variance` is of daily Sharpe ratios across the trials."""
-    scale = np.sqrt(TRADING_DAYS)
+def _apply(excess: pd.Series, variance: float, trials: int, periods: int) -> Deflated:
+    """`variance` is of annualized Sharpe ratios across the trials."""
+    variance, scale = variance / periods, np.sqrt(periods)
     values = excess.to_numpy(dtype=np.float64)
     sharpe = float(values.mean() / values.std(ddof=1))
     threshold = expected_maximum(variance, trials)
@@ -76,10 +78,13 @@ def _apply(excess: pd.Series, variance: float, trials: int) -> Deflated:
         len(values),
         skew,
         kurtosis,
+        periods,
     )
 
 
-def deflate_borrowed(excess: pd.Series, spread: float, trials: int) -> Deflated | None:
+def deflate_borrowed(
+    excess: pd.Series, spread: float, trials: int, periods: int = TRADING_DAYS
+) -> Deflated | None:
     """A diagnostic for a strategy whose trial count comes from other strategies.
 
     `spread` is the standard deviation of annualized Sharpe ratios across those trials. None if
@@ -87,16 +92,22 @@ def deflate_borrowed(excess: pd.Series, spread: float, trials: int) -> Deflated 
     """
     if excess.std(ddof=1) <= 1e-12:
         return None
-    return _apply(excess, spread**2 / TRADING_DAYS, trials)
+    return _apply(excess, spread**2, trials, periods)
 
 
-def deflate(excess: pd.Series, family: Family, panel: str, against: Against) -> Deflated:
+def deflate(
+    excess: pd.Series,
+    family: Family,
+    panel: str,
+    against: Against,
+    periods: int = TRADING_DAYS,
+) -> Deflated:
     """Deflate the best strategy on a panel by every trial its family ever registered.
 
-    `excess` holds its daily returns above cash or above the benchmark, matching `against`.
+    `excess` holds its returns above cash or above the benchmark, matching `against`.
 
     N counts the whole family, on both panels and in both execution modes. The variance is taken
     across the trials on this panel, because the panels cover different market conditions.
     """
-    variance = float(family.sharpes(panel, against).var(ddof=1)) / TRADING_DAYS
-    return _apply(excess, variance, family.count)
+    variance = float(family.sharpes(panel, against).var(ddof=1))
+    return _apply(excess, variance, family.count, periods)

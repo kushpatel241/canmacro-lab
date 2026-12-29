@@ -41,11 +41,14 @@ def judge(
 ) -> list[tuple[Strategy, list[pd.Series]]]:
     """Run everything, register everything, and only then work out any verdict."""
     marks, runs = config.validation, []
+    versions: dict[str, market.Market | market.Monthly] = {
+        "daily": data,
+        "monthly": market.to_monthly(data, config),
+    }
     for strategy in strategies:
         panels = [p for p in assessment.PANELS if lab.available(strategy, p, config)]
         results = [
-            lab.evaluate(strategy, p, config, data.signals, data.policy_rate, marks.resamples)
-            for p in panels
+            lab.run(strategy, p, config, versions[strategy.basis], marks.resamples) for p in panels
         ]
         runs.append((strategy, results))
     registry.record([t for _, results in runs for r in results for t in r.trials], path)
@@ -61,7 +64,9 @@ def judge(
                 row[f"{against}_probability"] = (
                     0.0
                     if returns.std(ddof=1) <= 1e-12
-                    else deflated_sharpe.deflate(returns, counted, panel, against).probability
+                    else deflated_sharpe.deflate(
+                        returns, counted, panel, against, result.periods
+                    ).probability
                 )
                 row[f"{against}_trials"] = counted.count
             row["verdict"] = assessment.verdict(row, marks)
@@ -102,6 +107,8 @@ def report(
 > {display.DISCLAIMER}
 
 {lab_view.describe(strategy, config)}
+
+{lab_view.basis_note(strategy.basis)}
 
 Data as of {data.as_of}, input hash `{data.input_hash}`, seed {config.costs.random_seed},
 {config.validation.resamples:,} bootstrap resamples.

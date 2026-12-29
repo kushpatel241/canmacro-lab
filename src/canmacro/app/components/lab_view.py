@@ -3,7 +3,7 @@
 import pandas as pd
 
 from canmacro.app.components import display
-from canmacro.backtest.strategy import Strategy
+from canmacro.backtest.strategy import Basis, Strategy
 from canmacro.config import Config, ValidationConfig
 from canmacro.validation import deflated_sharpe, lab, metrics
 
@@ -38,10 +38,39 @@ BUILD_NOTE = (
     "portfolio rebalances once a month and drifts in between. Cash earns the Bank of Canada "
     "overnight rate. Only sector ETFs, XIC and cash can be held, with no borrowing to invest."
 )
-COUNT_NOTE = (
-    "Each test runs five holding periods on every available panel in both execution modes, and "
-    "each of those counts as a trial."
+FABER = "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=962461"
+AVERAGE_NOTE = (
+    f"The 10-month average is the usual monthly form of the 200-day rule ([Faber, 2007]({FABER})). "
+    "It averages the last ten month-end closes. The two are close but do not always agree."
 )
+BASIS_NOTES: dict[Basis, str] = {
+    "daily": (
+        "**Data in use: daily returns.** This is the full version, which runs only on a computer "
+        "that holds the daily file. The public app uses monthly returns, so its results differ "
+        "from these."
+    ),
+    "monthly": (
+        "**Data in use: monthly returns.** Results here differ from the full version, which uses "
+        "daily returns and runs only on the project owner's computer. The 50-day average and RSI "
+        "are not offered, because they need daily prices, which may not be redistributed."
+    ),
+}
+
+
+def basis_note(basis: Basis) -> str:
+    return BASIS_NOTES[basis]
+
+
+def triggers(basis: Basis) -> dict[str, str]:
+    return {k: v for k, v in TRIGGERS.items() if basis == "daily" or not k.startswith("rsi")}
+
+
+def count_note(basis: Basis) -> str:
+    modes = " in both execution modes" if basis == "daily" else ""
+    return (
+        f"Each test runs five holding periods on every available panel{modes}, and each of those "
+        "counts as a trial."
+    )
 
 
 def holding(months: int, trigger: str) -> str:
@@ -62,7 +91,8 @@ def _setting(strategy: Strategy, config: Config) -> str:
             return f'the month had this event: "{name}"'
         case "above_average" | "below_average":
             side = strategy.trigger.removesuffix("_average")
-            return f"{whose} is {side} the {value}-day average"
+            unit = "day" if strategy.basis == "daily" else "month"
+            return f"{whose} is {side} the {value}-{unit} average"
         case "rsi_above" | "rsi_below":
             side = strategy.trigger.removeprefix("rsi_")
             return f"the RSI({days}) of {whose} is {side} {value}"
@@ -190,11 +220,12 @@ def holding_periods(found: pd.DataFrame, strategy: Strategy) -> pd.DataFrame:
     )
 
 
-def exposure_note(paths: pd.DataFrame) -> str:
+def exposure_note(paths: pd.DataFrame, periods: int) -> str:
     gross, net = paths["gross_exposure"].dropna(), paths["net_exposure"].dropna()
     return (
         f"Average gross exposure {100 * gross.mean():.0f}%, average net {100 * net.mean():.0f}%, "
         f"net between {100 * net.min():.0f}% and {100 * net.max():.0f}%. A strategy that looks "
         "market-neutral but has net exposure far from zero is still a bet on the market. Annual "
-        f"figures use the square root of {metrics.TRADING_DAYS} trading days."
+        f"figures use the square root of {periods} "
+        f"{'months' if periods == metrics.MONTHS else 'trading days'}."
     )

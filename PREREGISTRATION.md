@@ -259,3 +259,12 @@ Written on 2026-12-29, before any monthly figure was computed.
   that version. Both kinds count towards the same N.
 - **Check to be reported.** A portfolio without shorts must grow by the same amount in both versions
   between the same trade days, because only the sampling differs. Any gap beyond rounding is an error.
+
+### What the check showed
+
+- Run on portfolios whose results were already published: XIC, and all of a panel's sectors held
+  equally. On every trade day the two versions agree to within 0.0005%, on both panels.
+- The worst fall differs a lot, as expected: -29% monthly against -43% daily for the four sectors since 2012.
+- A related fault was found on invented data and fixed. Rounding noise in a portfolio holding only cash could be
+  read as a Sharpe ratio. Returns that vary by less than one part in a trillion now have none. The
+  registered results were rerun and are identical.

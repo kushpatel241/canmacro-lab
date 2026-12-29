@@ -86,7 +86,7 @@ python scripts/verify_series.py             # check every series and anchor
 python scripts/validate_equity_series.py    # check the price provider
 python scripts/run_study.py                 # sector responses and reference portfolios, under a minute
 python scripts/run_strategy_tests.py        # the strategy tests; adds any new configuration to the trial registry
-python scripts/export_lab_series.py         # daily returns for the strategy builder; kept on this computer
+python scripts/export_lab_series.py         # returns for the strategy builder; the daily file stays on this computer
 streamlit run src/canmacro/app/main.py      # open the app, which reads the saved results
 ```
 
@@ -433,6 +433,21 @@ The Strategy Lab page tests a strategy you build:
 
 Signals are read at the last close of each month and traded at the next day's close.
 
+**There are two versions, and the page says which one is in use.** Their results differ.
+
+| | Public app | Computer with the daily file |
+|---|---|---|
+| Returns | Monthly, from one trade day to the next | Daily |
+| Moving average | 10 months, the usual monthly form of the 200-day rule ([Faber, 2007](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=962461)) | 50 or 200 days |
+| RSI | Not offered: it needs daily prices | RSI(14) |
+| Regimes, events, 12-1 month momentum | Same | Same |
+| Execution | Next day's close | Next day's close, with the same day's close for comparison |
+| Worst fall | Misses falls inside a month | Every day counts |
+
+The gap matters most for the worst fall. Holding all four sectors since 2012, it is -29% in the
+monthly version and -43% in the daily one, because most of the 2020 crash happened inside a month. The value
+of that portfolio on trade days is the same in both.
+
 **The page can only answer "fails" or "not validated", never "passes".** A new strategy has no
 registered trials of its own, so its Deflated Sharpe borrows the count of the trials on record. That
 makes it a diagnostic, not a verdict. The page states which rule applies above each result:
@@ -453,7 +468,7 @@ python scripts/register_strategies.py strategies.json
 
 The file holds every strategy tried in the session, not only the best one. The script registers all of
 them, then judges each one and writes `data/lab_strategies.md`. The rules were fixed in
-[PREREGISTRATION.md](PREREGISTRATION.md), section 8, before any such strategy was run.
+[PREREGISTRATION.md](PREREGISTRATION.md), sections 8 and 9, before any such strategy was run.
 
 Trials from other sessions, or from before a page reload, are not in the file. The app cannot detect
 that gap, so a count can still be too low.
@@ -469,10 +484,12 @@ code that downloads. There are two reasons:
   project owner.
 - **Performance.** No page ever waits for the network, and a cold start is no slower than any other.
 
-**The strategy builder needs one more file.** Its tests use each ETF's daily total returns, written to
-`data/lab/` by `scripts/export_lab_series.py`. That file is **not in this repository**. Daily returns
-rebuild the full adjusted price history apart from its starting level, so publishing them is close to
-publishing Yahoo's prices. Without the file the page says so, and everything else still works.
+**The public strategy builder uses monthly returns.** Daily returns rebuild Yahoo's adjusted price
+history, so they are kept out of this repository. `data/monthly/` holds one return a month for each
+fund instead. [DATA_TERMS.md](DATA_TERMS.md) explains where that line is drawn and why.
+
+Both files come from `scripts/export_lab_series.py`. They end on the same date as the saved study and are
+refreshed together with it, by hand, so published findings never change without being reviewed.
 
 **Trial counts.** Streamlit Community Cloud discards files when the app restarts. If
 the app saved its own trials, the count would silently fall back and inflate the Deflated Sharpe

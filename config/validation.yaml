@@ -23,6 +23,7 @@ lab:
   # Every strategy is run with all of these, and each one is a trial. PBO compares them.
   hold_months: [1, 2, 3, 6, 12]
   average_days: [50, 200]
+  average_months: 10  # replaces both where only monthly data is available (section 9)
   rsi_days: 14
   rsi_high: 70
   rsi_low: 30
