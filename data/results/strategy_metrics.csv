@@ -1,0 +1,41 @@
+panel,timing,sample,portfolio,costs,cagr,volatility,sharpe,sortino,max_drawdown,calmar,hit_rate,turnover,cost_bps
+primary,next_close,in-sample,strategy,gross,9.2355,11.2245,0.6955,0.9800,-20.1468,0.4585,39.7209,2.7989,0.0000
+primary,next_close,in-sample,benchmark,gross,5.6746,18.2293,0.3054,0.4142,-48.2307,0.1177,,0.0946,0.0000
+primary,next_close,out-of-sample,strategy,gross,8.7306,9.0305,0.7955,1.1069,-13.0077,0.6712,40.0000,2.7552,0.0000
+primary,next_close,out-of-sample,benchmark,gross,9.3467,14.4105,0.5820,0.7959,-37.2117,0.2512,,0.0626,0.0000
+primary,next_close,out-of-sample,equal weight,gross,8.4718,18.7124,0.4434,0.6081,-47.5017,0.1783,43.1579,0.4827,0.0000
+primary,next_close,in-sample,strategy,net,8.9300,11.2248,0.6703,0.9437,-20.4658,0.4365,43.5104,2.7989,27.9885
+primary,next_close,in-sample,benchmark,net,5.6646,18.2295,0.3049,0.4135,-48.2307,0.1174,,0.0946,0.9461
+primary,next_close,out-of-sample,strategy,net,8.4313,9.0357,0.7645,1.0626,-13.5528,0.6221,43.1579,2.7552,27.5519
+primary,next_close,out-of-sample,benchmark,net,9.3399,14.4106,0.5815,0.7953,-37.2117,0.2510,,0.0626,0.6262
+primary,next_close,out-of-sample,equal weight,net,8.4195,18.7120,0.4409,0.6044,-47.6734,0.1766,43.1579,0.4827,4.8269
+primary,same_close,in-sample,strategy,gross,9.9153,11.1922,0.7530,1.0654,-18.3124,0.5415,38.2369,2.8217,0.0000
+primary,same_close,in-sample,benchmark,gross,5.6746,18.2293,0.3054,0.4142,-48.2307,0.1177,,0.0946,0.0000
+primary,same_close,out-of-sample,strategy,gross,8.4980,8.8940,0.7821,1.0879,-15.4282,0.5508,31.0526,3.0057,0.0000
+primary,same_close,out-of-sample,benchmark,gross,9.3467,14.4105,0.5820,0.7959,-37.2117,0.2512,,0.0626,0.0000
+primary,same_close,out-of-sample,equal weight,gross,8.5457,18.7117,0.4471,0.6134,-47.4298,0.1802,43.1579,0.4791,0.0000
+primary,same_close,in-sample,strategy,net,9.6054,11.1879,0.7278,1.0288,-18.6386,0.5154,40.6020,2.8217,28.2168
+primary,same_close,in-sample,benchmark,net,5.6646,18.2295,0.3049,0.4135,-48.2307,0.1174,,0.0946,0.9461
+primary,same_close,out-of-sample,strategy,net,8.1722,8.8940,0.7481,1.0398,-16.0913,0.5079,35.7895,3.0057,30.0566
+primary,same_close,out-of-sample,benchmark,net,9.3399,14.4106,0.5815,0.7953,-37.2117,0.2510,,0.0626,0.6262
+primary,same_close,out-of-sample,equal weight,net,8.4937,18.7115,0.4445,0.6098,-47.5973,0.1784,43.1579,0.4791,4.7913
+secondary,next_close,in-sample,strategy,gross,9.0543,8.0860,0.9863,1.3869,-9.6686,0.9374,42.0912,2.5304,0.0000
+secondary,next_close,in-sample,benchmark,gross,7.6998,13.0866,0.5556,0.7617,-31.0353,0.2595,,0.1166,0.0000
+secondary,next_close,out-of-sample,strategy,gross,8.9250,9.2246,0.7485,1.0339,-15.3673,0.5808,39.3162,3.4372,0.0000
+secondary,next_close,out-of-sample,benchmark,gross,11.9923,15.2054,0.6860,0.9323,-37.2117,0.3223,,0.1011,0.0000
+secondary,next_close,out-of-sample,equal weight,gross,13.4825,16.9528,0.7103,0.9695,-42.5943,0.3165,47.0085,0.5307,0.0000
+secondary,next_close,in-sample,strategy,net,8.7787,8.0939,0.9540,1.3397,-9.8492,0.8923,43.9320,2.5304,25.3036
+secondary,next_close,in-sample,benchmark,net,7.6873,13.0872,0.5546,0.7603,-31.0353,0.2590,,0.1166,1.1656
+secondary,next_close,out-of-sample,strategy,net,8.5511,9.2296,0.7107,0.9806,-16.5444,0.5169,41.0256,3.4372,34.3717
+secondary,next_close,out-of-sample,benchmark,net,11.9810,15.2055,0.6853,0.9313,-37.2117,0.3220,,0.1011,1.0109
+secondary,next_close,out-of-sample,equal weight,net,13.4223,16.9522,0.7072,0.9651,-42.5960,0.3151,47.0085,0.5307,5.3072
+secondary,same_close,in-sample,strategy,gross,9.4369,8.0009,1.0403,1.4675,-9.1648,1.0343,38.0419,2.5616,0.0000
+secondary,same_close,in-sample,benchmark,gross,7.6998,13.0866,0.5556,0.7617,-31.0353,0.2595,,0.1166,0.0000
+secondary,same_close,out-of-sample,strategy,gross,9.7831,9.1655,0.8386,1.1653,-12.7945,0.7646,37.6068,3.2350,0.0000
+secondary,same_close,out-of-sample,benchmark,gross,11.9923,15.2054,0.6860,0.9323,-37.2117,0.3223,,0.1011,0.0000
+secondary,same_close,out-of-sample,equal weight,gross,13.6273,16.9571,0.7177,0.9803,-42.4738,0.3208,47.8632,0.5350,0.0000
+secondary,same_close,in-sample,strategy,net,9.1569,7.9988,1.0082,1.4209,-9.3464,0.9841,38.8380,2.5616,25.6162
+secondary,same_close,in-sample,benchmark,net,7.6873,13.0872,0.5546,0.7603,-31.0353,0.2590,,0.1166,1.1656
+secondary,same_close,out-of-sample,strategy,net,9.4283,9.1669,0.8030,1.1149,-13.7674,0.6848,35.8974,3.2350,32.3498
+secondary,same_close,out-of-sample,benchmark,net,11.9810,15.2055,0.6853,0.9313,-37.2117,0.3220,,0.1011,1.0109
+secondary,same_close,out-of-sample,equal weight,net,13.5665,16.9567,0.7146,0.9759,-42.4755,0.3194,47.0085,0.5350,5.3496

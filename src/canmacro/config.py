@@ -318,6 +318,32 @@ class CostConfig(Strict):
     random_seed: int
 
 
+class Lookbacks(Strict):
+    first: int = Field(ge=2)
+    last: int
+    step: int = Field(gt=0)
+
+    def values(self) -> list[int]:
+        return list(range(self.first, self.last + 1, self.step))
+
+
+class TrendFamily(Strict):
+    family: str
+    lookback_days: Lookbacks
+
+
+class ValidationConfig(Strict):
+    min_train_months: int = Field(ge=60)
+    test_months: int = Field(ge=1)
+    cscv_blocks: int = Field(ge=2, multiple_of=2)
+    resamples: int = Field(ge=1000)
+    max_pbo: float = Field(gt=0, lt=1)
+    overfit_pbo: float = Field(gt=0, le=1)
+    min_deflated_sharpe: float = Field(gt=0, lt=1)
+    max_p_value: float = Field(gt=0, lt=1)
+    trend: TrendFamily
+
+
 class Config(Strict):
     """Every config file, cross-checked so no rule names a series that does not exist."""
 
@@ -326,6 +352,7 @@ class Config(Strict):
     events: EventConfig
     sectors: SectorConfig
     costs: CostConfig
+    validation: ValidationConfig
     providers: ProviderConfig
     announcements: Announcements
     actions: CorporateActions

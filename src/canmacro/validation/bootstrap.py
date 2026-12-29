@@ -106,3 +106,63 @@ def interval(draws: Floats, independent: int) -> Interval | None:
     tail = float(stats.norm.cdf(-np.sqrt(independent / (independent - 1)) * t))
     low, high = np.quantile(usable, [tail, 1 - tail])
     return Interval(float(low), float(high), float(usable.std(ddof=1)))
+
+
+@dataclass(frozen=True)
+class Comparison:
+    """A strategy against its benchmark over the same days. Sharpe ratios are annualized."""
+
+    sharpe: Interval
+    cagr: Interval  # percent
+    difference: Interval  # strategy Sharpe minus benchmark Sharpe
+    observed: float  # the difference in the data
+    p_value: float  # for the null that the strategy's Sharpe is no better
+    block_length: float  # trading days
+    resamples: int
+
+
+def compare_sharpes(
+    strategy: Floats,
+    benchmark: Floats,
+    risk_free: Floats,
+    years: float,
+    periods: int,
+    resamples: int,
+    seed: int,
+) -> Comparison:
+    """Resample whole days, keeping strategy and benchmark together.
+
+    The expected block length is the longest that the autocorrelation rule asks for among the
+    strategy's returns, the benchmark's returns, and the gap between them. The p-value shifts the
+    resampled differences so that their centre is zero, as the null requires, and counts how often
+    they reach the difference that was observed.
+    """
+    n = len(strategy)
+    ours, theirs = strategy - risk_free, benchmark - risk_free
+    if min(ours.std(), theirs.std()) <= 1e-12:
+        raise ValueError("a Sharpe ratio needs returns that vary")
+    block = max(optimal_block_length(x) for x in (ours, theirs, ours - theirs))
+    columns = np.column_stack([ours, ours**2, theirs, theirs**2, np.log1p(strategy)])
+
+    def sharpes(sums: Floats) -> tuple[Floats, Floats]:
+        pair = []
+        for k in (0, 2):
+            mean = sums[:, k] / n
+            spread = np.sqrt((sums[:, k + 1] - n * mean**2) / (n - 1))
+            pair.append(mean / spread * np.sqrt(periods))
+        return pair[0], pair[1]
+
+    rng, size, drawn = np.random.default_rng(seed), 500, []  # in batches, to limit memory
+    for start in range(0, resamples, size):
+        batch = min(size, resamples - start)
+        drawn.append(resample_counts(n, block, batch, rng) @ columns)
+    sums = np.concatenate(drawn)
+    mine, other = sharpes(sums)
+    first, second = sharpes(columns.sum(axis=0)[None, :])
+    observed, gaps = float(first[0] - second[0]), mine - other
+    # The tolerance makes identical strategies exact ties, whatever the rounding.
+    reached = int((gaps - observed >= observed - 1e-9).sum())
+    found = [interval(x, n) for x in (mine, 100 * np.expm1(sums[:, 4] / years), gaps)]
+    sharpe, cagr, difference = (i for i in found if i is not None)
+    p_value = (1 + reached) / (1 + resamples)
+    return Comparison(sharpe, cagr, difference, observed, p_value, block, resamples)

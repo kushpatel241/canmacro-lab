@@ -2,7 +2,8 @@
 
 import pandas as pd
 
-from canmacro.config import Config
+from canmacro.config import Config, ValidationConfig
+from canmacro.validation import assessment
 
 DISCLAIMER = (
     "**Not investment advice.** This is a research project about past sector behaviour. "
@@ -366,3 +367,179 @@ def timing_gap(found: pd.DataFrame, by: list[str]) -> pd.DataFrame:
         }
         for _, r in pairs.iterrows()
     )
+
+
+def verdict_box(test: pd.Series, marks: ValidationConfig, bps: float) -> str:
+    """The plain-English verdict. A failing strategy is shown as failing."""
+    summary = (
+        f"In-sample Sharpe {test['in_sample_sharpe']:.2f} → out-of-sample "
+        f"{test['out_of_sample_gross']:.2f}. After {bps:.0f}bp costs: "
+        f"{test['out_of_sample_net']:.2f}. PBO = {test['pbo']:.2f}. "
+        f"Deflated Sharpe = {test['deflated_sharpe']:.2f}. **Verdict: {test['verdict']}.**"
+    )
+    market = (
+        f"XIC bought and held had {test['benchmark_in_sample']:.2f} in-sample and "
+        f"{test['benchmark_out_of_sample']:.2f} out-of-sample, so the strategy's lead went from "
+        f"{test['in_sample_sharpe'] - test['benchmark_in_sample']:+.2f} to "
+        f"{test['out_of_sample_net'] - test['benchmark_out_of_sample']:+.2f} after costs."
+    )
+    failed = [f"- Fails: {reason}." for reason in assessment.failures(test, marks)]
+    return "\n\n".join([summary, market, "\n".join(failed)]).strip()
+
+
+def _span(row: pd.Series, name: str, value: str, form: str) -> str:
+    low, high = form.format(row[f"{name}_low"]), form.format(row[f"{name}_high"])
+    return f"{form.format(row[value])} ({low} to {high})"
+
+
+def sharpe_evidence(tests: pd.DataFrame) -> pd.DataFrame:
+    """Out-of-sample net results with 95% intervals, both execution modes."""
+    rows = []
+    for _, t in tests.iterrows():
+        clear = t["difference_low"] > 0 or t["difference_high"] < 0
+        rows.append(
+            {
+                "Panel": t["panel"].capitalize(),
+                "Execution": MODES[t["timing"]],
+                "CAGR": _span(t, "cagr", "cagr", "{:.1f}%"),
+                "Sharpe": _span(t, "sharpe", "out_of_sample_net", "{:.2f}"),
+                "Sharpe minus XIC's": _span(t, "difference", "difference", "{:+.2f}"),
+                "Difference": (
+                    "distinguishable from zero"
+                    if clear
+                    else "not distinguishable from zero in this sample"
+                ),
+                "p-value (no better than XIC)": f"{t['p_value']:.3f}",
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+MODES = {
+    "next_close": "next_close (governs)",
+    "same_close": "same_close (not achievable, comparison only)",
+}
+
+
+def degradation(tests: pd.DataFrame) -> pd.DataFrame:
+    """In-sample and out-of-sample Sharpe ratios, with the drop spelled out."""
+    return pd.DataFrame(
+        {
+            "Panel": t["panel"].capitalize(),
+            "Execution": MODES[t["timing"]],
+            "In-sample": f"{t['in_sample_sharpe']:.2f}",
+            "Out-of-sample": f"{t['out_of_sample_gross']:.2f}",
+            "Change": f"{t['out_of_sample_gross'] - t['in_sample_sharpe']:+.2f}",
+            "Out-of-sample after costs": f"{t['out_of_sample_net']:.2f}",
+            "XIC in-sample": f"{t['benchmark_in_sample']:.2f}",
+            "XIC out-of-sample": f"{t['benchmark_out_of_sample']:.2f}",
+        }
+        for _, t in tests.iterrows()
+    )
+
+
+def overfitting(tests: pd.DataFrame) -> pd.DataFrame:
+    """What PBO and the Deflated Sharpe Ratio rest on."""
+    return pd.DataFrame(
+        {
+            "Panel": t["panel"].capitalize(),
+            "Execution": MODES[t["timing"]],
+            "PBO": f"{t['pbo']:.2f}",
+            "Splits": f"{t['pbo_splits']:,}",
+            "Best past setting: past Sharpe": f"{t['winner_in_sample']:.2f}",
+            "Same setting: Sharpe on the other half": f"{t['winner_out_of_sample']:.2f}",
+            "Best lookback overall": f"{t['best_lookback']} days",
+            "Its Sharpe": f"{t['best_sharpe']:.2f}",
+            "Expected from luck": f"{t['lucky_sharpe']:.2f}",
+            "Trials (N)": t["trials"],
+            "Deflated Sharpe": f"{t['deflated_sharpe']:.2f}",
+        }
+        for _, t in tests.iterrows()
+    )
+
+
+def sample_metrics(measured: pd.DataFrame, panel: str) -> pd.DataFrame:
+    """Every metric for one panel in the governing mode, gross and net."""
+    mine = measured[(measured["panel"] == panel) & (measured["timing"] == "next_close")]
+    return pd.DataFrame(
+        {
+            "Sample": r["sample"].capitalize(),
+            "Portfolio": {"strategy": "Strategy", "benchmark": "XIC buy and hold"}.get(
+                r["portfolio"], "Equal-weight sectors"
+            ),
+            "Costs": r["costs"].capitalize(),
+            **{
+                title: "n/a" if pd.isna(r[key]) else form.format(r[key])
+                for key, (title, form) in METRICS.items()
+            },
+        }
+        for _, r in mine.iterrows()
+    )
+
+
+def folds(found: pd.DataFrame, panel: str) -> pd.DataFrame:
+    """Every walk-forward choice in the governing mode, and how it then did."""
+    mine = found[(found["panel"] == panel) & (found["timing"] == "next_close")]
+    return pd.DataFrame(
+        {
+            "Chosen at the close of": f["decided"],
+            "Held to": f["ends"],
+            "Lookback": f"{f['lookback_days']} days",
+            "Sharpe before": f"{f['training_sharpe']:.2f}",
+            "XIC before": f"{f['training_benchmark']:.2f}",
+            "Sharpe after": f"{f['test_sharpe']:.2f}",
+            "XIC after": f"{f['test_benchmark']:.2f}",
+        }
+        for _, f in mine.iterrows()
+    )
+
+
+def variants(found: pd.DataFrame) -> pd.DataFrame:
+    """All lookbacks over the whole period, net, in the governing mode."""
+    mine = found[found["timing"] == "next_close"]
+    table = mine.pivot_table(
+        index="lookback_days",
+        columns="panel",
+        values=["sharpe", "cagr", "switches_per_year", "turnover"],
+    )
+    forms = {
+        "sharpe": ("Sharpe", "{:.2f}"),
+        "cagr": ("CAGR", "{:.1f}%"),
+        "switches_per_year": ("switches a year", "{:.1f}"),
+        "turnover": ("turnover a year", "{:.1f}"),
+    }
+    return pd.DataFrame(
+        {
+            "Lookback": f"{days} days",
+            **{
+                f"{panel.capitalize()}: {title}": form.format(row[key, panel])
+                for panel in ("primary", "secondary")
+                for key, (title, form) in forms.items()
+            },
+        }
+        for days, row in table.iterrows()
+    )
+
+
+TREND_RULE = (
+    "Hold XIC when its total-return price is above its own moving average at the month-end close, "
+    "otherwise hold cash. The lookback is chosen once a year from 30 candidates, using only the "
+    "past. This rule was picked because it is simple, to exercise the tests. It is not a "
+    "recommendation."
+)
+PRICE_SIGNAL_NOTE = (
+    "This rule reads the closing price itself, so trading at that same close is impossible."
+)
+TRIAL_NOTE = (
+    "Every configuration ever evaluated is counted in an append-only file, which is checked "
+    "against its own git history. **A higher count lowers the Deflated Sharpe Ratio**, because the "
+    "best of many tries looks good by luck alone. The trials here are close variants of one rule, "
+    "not independent ones, so counting them all is cautious. The Deflated Sharpe compares with "
+    "zero, not with the market: a rule that mostly holds XIC can score well just because XIC rose."
+)
+WALK_NOTE = (
+    "In-sample is the average, over the yearly choices, of the Sharpe ratio the chosen lookback "
+    "had shown up to then. Out-of-sample is one portfolio joined from what each choice earned "
+    "afterwards. The two cover different years, so XIC is shown for the same periods. Both are "
+    "before costs unless marked."
+)

@@ -6,10 +6,11 @@ conditions, and does that relationship survive honest testing?
 > **Not investment advice.** This is a research project. It covers sector ETFs only and
 > recommends nothing.
 
-**Status: Phase 4 of 8 (backtest engine), awaiting confirmation.** The data checks are in
+**Status: Phase 5 of 8 (honest testing), awaiting confirmation.** The data checks are in
 [data/verification.md](data/verification.md), the regime and event results in
-[data/regimes_and_events.md](data/regimes_and_events.md), and the two reference portfolios in
-[data/reference_portfolios.md](data/reference_portfolios.md). No strategy has been tested yet.
+[data/regimes_and_events.md](data/regimes_and_events.md), the two reference portfolios in
+[data/reference_portfolios.md](data/reference_portfolios.md), and the first strategy test in
+[data/strategy_tests.md](data/strategy_tests.md).
 
 ## Main result so far
 
@@ -67,6 +68,7 @@ python scripts/refresh_data.py              # archive new vintages
 python scripts/verify_series.py             # check every series and anchor
 python scripts/validate_equity_series.py    # check the price provider
 python scripts/run_study.py                 # sector responses and reference portfolios, under a minute
+python scripts/run_strategy_tests.py        # the strategy tests; adds any new configuration to the trial registry
 streamlit run src/canmacro/app/main.py      # open the app, which reads the saved results
 ```
 
@@ -79,6 +81,7 @@ streamlit run src/canmacro/app/main.py      # open the app, which reads the save
 | `config/events.yaml` | Event triggers and their mechanisms |
 | `config/sectors.yaml` | Sector ETFs, study panels, mechanism library and price provider |
 | `config/costs.yaml` | Costs, return conventions and random seed |
+| `config/validation.yaml` | Settings and pass marks for the strategy tests |
 | `config/actions.yaml` | Unit splits and distributions published by the issuer |
 | `config/corrections.yaml` | Known errors in provider prices, with evidence and fix |
 | `config/providers.yaml` | Review of each source's terms; unreviewed sources are refused |
@@ -273,9 +276,46 @@ was fixed in advance and what was added after the first results.
   calendar time. Maximum drawdown is measured on the net series. Hit rate is the share of full
   calendar months with a higher net return than XIC.
 
-Every strategy will be compared with XIC bought and held, and with the panel's sectors in equal
-weights. `scripts/validate_equity_series.py` checks that the engine's XIC returns over 1, 3, 5 and 10 years
+Every strategy is compared with XIC bought and held, and with the panel's sectors in equal weights.
+`scripts/validate_equity_series.py` checks that the engine's XIC returns over 1, 3, 5 and 10 years
 are within 0.3 points a year of the issuer's published figures, which may not be reproduced here.
+
+## Honest testing
+
+Every strategy goes through four tests. It must pass all three marks below, on each panel, or it is
+shown as failing.
+
+| Test | What it asks | Pass mark |
+|---|---|---|
+| Walk-forward with bootstrap | Is the out-of-sample Sharpe ratio, after costs, better than XIC's? | p < 0.05 |
+| Probability of Backtest Overfitting | How often does the best past setting land in the bottom half afterwards? | below 0.05; "likely overfit" from 0.5 |
+| Deflated Sharpe Ratio | Could the best of this many tries look this good by luck? | above 0.95 |
+
+- **Walk-forward.** At least 60 months of training, expanding by a year at a time. Settings are
+  chosen on training data only, and switching between them pays trading costs.
+- **PBO.** 16 blocks, so 12,870 splits. The source paper prints 12,780, which is a misprint.
+- **Deflated Sharpe.** Both formulas were checked against the source paper, and the tests reproduce
+  its worked example. The number of trials is read from `data/trials.parquet`, where every
+  configuration ever evaluated is recorded. A test compares every committed version of that file with
+  the one before, and fails if a row was changed or removed.
+- **Bootstrap.** 10,000 resamples of whole blocks of days, keeping the strategy and XIC together.
+
+**First result.** XIC held only when above its moving average, with 30 lookbacks on two panels in
+two execution modes: 120 trials. The rule and the pass marks were committed before it was run.
+
+| Panel | In-sample Sharpe | Out-of-sample | After costs | XIC, same days | p-value | PBO | Deflated Sharpe | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| Primary | 0.70 | 0.80 | 0.76 | 0.58 | 0.14 | 0.21 | 0.97 | fails 2 of 3 |
+| Secondary | 0.99 | 0.75 | 0.71 | 0.69 | 0.40 | 0.25 | 0.99 | fails 2 of 3 |
+
+It is not shown to beat holding XIC on either panel. It passes the Deflated Sharpe test because that
+test compares with zero, and a rule that often holds XIC gains when XIC rises. The p-value rests on
+an average block length of 87 and 65 trading days; with fixed blocks of 1 to 63 days it stays
+between 0.15 and 0.22 on the primary panel and between 0.40 and 0.47 on the secondary.
+
+Trading at the signal day's own close, which this rule cannot do, would have changed its
+out-of-sample CAGR after costs by -0.26 points on the primary panel and +0.88 on the secondary.
+`next_close` governs.
 
 ## Which of our inputs revise
 

@@ -1,0 +1,10 @@
+{
+  "family": "xic_trend",
+  "data_as_of": "2026-12-24",
+  "computed": "2026-12-29",
+  "seed": 42,
+  "resamples": 10000,
+  "transaction_bps": 10.0,
+  "trials": 120,
+  "input_hash": "4f6f3683e021"
+}

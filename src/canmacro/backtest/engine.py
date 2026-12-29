@@ -136,6 +136,26 @@ def run(
     )
 
 
+def run_aligned(
+    weights: pd.DataFrame,
+    returns: pd.DataFrame,
+    risk_free: pd.Series,
+    costs: CostModel,
+    rule: Rule,
+    timing: Timing,
+    max_gross: float = 1.0,
+) -> Backtest:
+    """One execution mode, over the days that both modes can cover.
+
+    Waiting a day opens the portfolio a day later, so `same_close` starts a day later here too.
+    Only the timing then differs. For a price signal, same_close is shown only to measure the
+    bias. It is not achievable.
+    """
+    skip = DELAY["next_close"] - DELAY[timing]
+    parts = weights.iloc[skip:], returns.iloc[skip:], risk_free.iloc[skip:]
+    return run(*parts, costs, rule, timing, max_gross)
+
+
 def run_both(
     weights: pd.DataFrame,
     returns: pd.DataFrame,
@@ -144,13 +164,6 @@ def run_both(
     rule: Rule,
     max_gross: float = 1.0,
 ) -> dict[Timing, Backtest]:
-    """Both execution modes over exactly the same days, so that only the timing differs.
-
-    For a price signal, same_close is shown only to measure the bias. It is not achievable.
-    """
-    late = run(weights, returns, risk_free, costs, rule, "next_close", max_gross)
-    # Waiting a day also opens the portfolio a day later, so the other mode starts then too.
-    same = run(
-        weights.iloc[1:], returns.iloc[1:], risk_free.iloc[1:], costs, rule, "same_close", max_gross
-    )
-    return {"next_close": late, "same_close": same}
+    """Both execution modes over exactly the same days, the default mode first."""
+    timings: tuple[Timing, ...] = ("next_close", "same_close")
+    return {t: run_aligned(weights, returns, risk_free, costs, rule, t, max_gross) for t in timings}

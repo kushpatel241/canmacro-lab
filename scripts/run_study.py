@@ -160,9 +160,9 @@ def reference_report(result: study.Study) -> str:
 
 > {display.DISCLAIMER}
 
-Data as of {meta["data_as_of"]}, input hash `{meta["input_hash"]}`. No strategy has been tested, so
-the trial count is 0. Net figures charge {costs["transaction_bps"]:.0f} basis points per unit of
-one-way turnover.
+Data as of {meta["data_as_of"]}, input hash `{meta["input_hash"]}`. Net figures charge
+{costs["transaction_bps"]:.0f} basis points per unit of one-way turnover. Strategy tests are in
+`data/strategy_tests.md`.
 
 {markdown(display.references(result.references))}
 

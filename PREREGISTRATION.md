@@ -129,3 +129,12 @@ rule, chosen because it is trivial, not because it is expected to work.
   mostly holds XIC can score well just because XIC rose. Only the first test asks whether it beats
   XIC.
 - **What will be reported.** Every variant, on both panels, whatever the result.
+
+### What it showed
+
+Run once on 2026-12-29 with the settings above. Nothing was changed afterwards. **The strategy fails
+two of the three tests on both panels, so it is not shown to work.**
+
+- Primary: p = 0.14 (fails), PBO = 0.21 (fails), deflated Sharpe = 0.97 (passes).
+- Secondary: p = 0.40 (fails), PBO = 0.25 (fails), deflated Sharpe = 0.99 (passes).
+- Two of the 30 lookbacks, 260 and 270 days, gave identical signals. Both still count as trials.

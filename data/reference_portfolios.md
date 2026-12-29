@@ -3,9 +3,9 @@
 
 > **Not investment advice.** This is a research project about past sector behaviour. It recommends nothing.
 
-Data as of 2026-12-24, input hash `e2203d62c91c`. No strategy has been tested, so
-the trial count is 0. Net figures charge 10 basis points per unit of
-one-way turnover.
+Data as of 2026-12-24, input hash `e2203d62c91c`. Net figures charge
+10 basis points per unit of one-way turnover. Strategy tests are in
+`data/strategy_tests.md`.
 
 | Portfolio | Panel | Costs | CAGR | Volatility | Sharpe | Sortino | Max drawdown | Calmar | Months ahead of XIC | Turnover a year | Costs a year |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

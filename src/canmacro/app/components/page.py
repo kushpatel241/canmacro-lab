@@ -6,11 +6,17 @@ from canmacro.app.components import display
 from canmacro.config import Config, load_config
 from canmacro.data import DataError
 from canmacro.features import study
+from canmacro.validation import assessment
 
 
 @st.cache_data(ttl=3600)
 def results() -> study.Study:
     return study.load()
+
+
+@st.cache_data(ttl=3600)
+def strategy_results() -> assessment.Assessment:
+    return assessment.load()
 
 
 @st.cache_resource
