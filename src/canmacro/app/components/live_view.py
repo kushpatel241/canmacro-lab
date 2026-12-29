@@ -76,6 +76,21 @@ def found(expected: Expected) -> str:
     )
 
 
+def cost_and_trials(expected: Expected, config: Config) -> str:
+    """Cost assumptions and trial count, shown beside the locked backtest text above -- never
+    inside it, since `found()`'s wording is byte-identical to the already-published
+    `data/live_backtest.md` and must stay that way.
+    """
+    bps, borrow = config.costs.transaction_cost_bps, config.costs.borrow_cost_annual * 100
+    counts = ", ".join(
+        f"{row['panel']} N = {row['benchmark_trials']}" for _, row in expected.tests.iterrows()
+    )
+    return (
+        f"Costs assumed: {bps:.0f}bp one-way, {borrow:.1f}%/year to borrow. Trial count for the "
+        f"Deflated Sharpe above: {counts}."
+    )
+
+
 def prediction(expected: Expected, config: Config) -> str:
     """The prediction. Which of the three applies was settled before the backtest was run."""
     meta, last = expected.meta, config.live.checkpoints[-1]

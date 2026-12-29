@@ -21,6 +21,7 @@ except DataError as problem:
     st.error(str(problem))
 if planned is not None:
     st.markdown(live_view.found(planned))
+    st.caption(live_view.cost_and_trials(planned, config))
     st.subheader("1. Value against XIC")
     st.info(live_view.prediction(planned, config))
     st.markdown(live_view.strength(planned, config))
