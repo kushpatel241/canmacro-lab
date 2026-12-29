@@ -1,0 +1,9 @@
+# Cost and return conventions (section 8, A3, A4).
+transaction_cost_bps: 10.0  # per unit of one-way turnover, on the sum of absolute weight changes
+transaction_cost_bps_range: [0.0, 50.0]  # Strategy Lab slider limits
+borrow_cost_annual: 0.01  # accrued daily on absolute short notional
+max_gross_exposure: 1.0
+trading_days_per_year: 252
+risk_free_series: boc_policy_rate  # daily rate = annual / 252; cash earns this too
+rebalance: first_trading_day_of_month
+random_seed: 42

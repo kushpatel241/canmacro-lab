@@ -1,0 +1,60 @@
+# What the fund manager published about unit splits and distributions, read on 2026-12-28.
+# `integrity.py` compares every split a price provider reports with this record.
+#
+# A reinvested distribution pays holders in new units, which are at once merged back into the
+# old ones. The number of units and their value do not change, so the correct price
+# adjustment is none at all.
+splits:
+  - {ticker: XIC.TO, date: 2008-08-06, ratio: 4, source_url: "https://www.advisor.ca/news/industry-news/briefly-444/"}
+  - {ticker: XEG.TO, date: 2008-08-06, ratio: 4, source_url: "https://www.advisor.ca/news/industry-news/briefly-444/"}
+  - {ticker: XFN.TO, date: 2008-08-06, ratio: 2, source_url: "https://www.advisor.ca/news/industry-news/briefly-444/"}
+  - {ticker: XMA.TO, date: 2008-08-06, ratio: 2, source_url: "https://www.advisor.ca/news/industry-news/briefly-444/"}
+  - {ticker: XST.TO, date: 2024-08-09, ratio: 2, source_url: "https://www.blackrock.com/ca/investors/en/literature/press-release/pr-2024-07-12-en.pdf"}
+reinvested_distributions:
+  - {ticker: XIC.TO, date: 2021-12-30, amount: 0.37717, source_url: "https://www.globenewswire.com/news-release/2021/12/30/2359434/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"}
+  - {ticker: XUT.TO, date: 2021-12-30, amount: 0.55481, source_url: "https://www.globenewswire.com/news-release/2021/12/30/2359434/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"}
+  - {ticker: XST.TO, date: 2021-12-30, amount: 0.90753, source_url: "https://www.globenewswire.com/news-release/2021/12/30/2359434/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"}
+  - {ticker: XRE.TO, date: 2021-12-30, amount: 0.24546, source_url: "https://www.globenewswire.com/news-release/2021/12/30/2359434/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"}
+  - {ticker: XIT.TO, date: 2020-12-30, amount: 2.55091, source_url: "https://www.globenewswire.com/news-release/2020/12/31/2151924/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"}
+  - {ticker: XIT.TO, date: 2021-12-30, amount: 3.23066, source_url: "https://www.globenewswire.com/news-release/2021/12/30/2359434/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"}
+  - {ticker: XIT.TO, date: 2024-12-30, amount: 1.08206, source_url: "https://www.globenewswire.com/news-release/2024/12/28/3002377/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"}
+  - {ticker: XST.TO, date: 2024-12-30, amount: 1.86192, source_url: "https://www.globenewswire.com/news-release/2024/12/28/3002377/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"}
+# Cash distributions per unit for the latest year, one entry per monthly press release.
+# A fund missing from an entry paid nothing that month.
+cash_distributions:
+  - month: 2025-12-01
+    source_url: "https://www.globenewswire.com/news-release/2025/12/30/3211234/0/en/blackrock-canada-announces-final-december-cash-distributions-for-the-ishares-etfs.html"
+    amounts: {XIC.TO: 0.281, XFN.TO: 0.148, XEG.TO: 0.17827, XMA.TO: 0.02384, XUT.TO: 0.10674}
+  - month: 2026-01-01
+    source_url: "https://www.globenewswire.com/news-release/2026/01/20/3221397/0/en/blackrock-canada-announces-january-cash-distributions-for-the-ishares-etfs.html"
+    amounts: {XFN.TO: 0.147, XUT.TO: 0.092}
+  - month: 2026-02-01
+    source_url: "https://www.globenewswire.com/news-release/2026/02/17/3238994/0/en/blackrock-canada-announces-february-cash-distributions-for-the-ishares-etfs.html"
+    amounts: {XFN.TO: 0.147, XUT.TO: 0.092}
+  - month: 2026-03-01
+    source_url: "https://www.globenewswire.com/news-release/2026/03/19/3258782/0/en/blackrock-canada-announces-march-cash-distributions-for-the-ishares-etfs.html"
+    amounts: {XIC.TO: 0.272, XFN.TO: 0.147, XEG.TO: 0.167, XMA.TO: 0.037, XUT.TO: 0.092}
+  - month: 2026-04-01
+    source_url: "https://www.globenewswire.com/news-release/2026/04/20/3276760/0/en/blackrock-canada-announces-april-cash-distributions-for-the-ishares-etfs.html"
+    amounts: {XFN.TO: 0.167, XUT.TO: 0.087}
+  - month: 2026-05-01
+    source_url: "https://www.globenewswire.com/news-release/2026/05/13/3293735/0/en/blackrock-canada-announces-may-cash-distributions-for-the-ishares-etfs.html"
+    amounts: {XFN.TO: 0.167, XUT.TO: 0.087}
+  - month: 2026-06-01
+    source_url: "https://www.globenewswire.com/news-release/2026/06/18/3313976/0/en/blackrock-canada-announces-june-cash-distributions-for-the-ishares-etfs.html"
+    amounts: {XIC.TO: 0.291, XFN.TO: 0.167, XEG.TO: 0.15, XMA.TO: 0.1, XUT.TO: 0.087}
+  - month: 2026-07-01
+    source_url: "https://www.globenewswire.com/news-release/2026/07/21/3330234/0/en/blackrock-canada-announces-july-cash-distributions-for-the-ishares-etfs.html"
+    amounts: {XFN.TO: 0.153, XUT.TO: 0.091}
+  - month: 2026-08-01
+    source_url: "https://www.globenewswire.com/news-release/2026/08/19/3347453/0/en/blackrock-canada-announces-august-cash-distributions-for-the-ishares-etfs.html"
+    amounts: {XFN.TO: 0.153, XUT.TO: 0.091}
+  - month: 2026-09-01
+    source_url: "https://www.globenewswire.com/news-release/2026/09/17/3363772/0/en/blackrock-canada-announces-september-cash-distributions-for-the-ishares-etfs.html"
+    amounts: {XIC.TO: 0.285, XFN.TO: 0.153, XEG.TO: 0.173, XMA.TO: 0.064, XUT.TO: 0.091}
+  - month: 2026-10-01
+    source_url: "https://www.globenewswire.com/news-release/2026/10/20/3384126/0/en/blackrock-canada-announces-october-cash-distributions-for-the-ishares-etfs.html"
+    amounts: {XFN.TO: 0.152, XUT.TO: 0.107}
+  - month: 2026-11-01
+    source_url: "https://www.globenewswire.com/news-release/2026/11/18/3405440/0/en/blackrock-canada-announces-november-cash-distributions-for-the-ishares-etfs.html"
+    amounts: {XFN.TO: 0.152, XUT.TO: 0.107}

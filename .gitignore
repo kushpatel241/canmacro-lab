@@ -3,6 +3,8 @@
 data/cache/
 # Embeds vendor prices and CanDeal yields, which may not be redistributed.
 data/series_overview.html
+# Figures whose source bars republication; see DATA_TERMS.md.
+data/reference/*.local.*
 __pycache__/
 .venv/
 *.egg-info/

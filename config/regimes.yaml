@@ -1,0 +1,21 @@
+# 2x2 growth/inflation framework (section 5). Each component is z-scored on an EXPANDING
+# window and multiplied by `sign`; components are averaged with equal weight.
+zscore_window: expanding
+min_dwell_months: 1  # 1 = no smoothing. Any other value is a tested trial (A6, A10).
+min_observations_warning: 24
+composites:
+  growth:
+    - {name: canada_term_spread, inputs: [goc_10y, goc_2y], transform: difference, sign: 1}
+    - {name: unemployment_change, inputs: [unemployment_rate], transform: change, months: 3, sign: -1}
+    - {name: oil_change, inputs: [wti], transform: change, months: 6, sign: 1}
+    - {name: gz_spread, inputs: [gz_spread], transform: level, sign: -1}
+  inflation:
+    - {name: cpi_yoy, inputs: [cpi], transform: yoy, sign: 1}
+    - {name: cpi_yoy_acceleration, inputs: [cpi], transform: yoy_change, months: 6, sign: 1}
+regimes:
+  - {id: growth_up_inflation_down, label: Growth+ / Inflation-, growth: 1, inflation: -1}
+  - {id: growth_up_inflation_up, label: Growth+ / Inflation+, growth: 1, inflation: 1}
+  - {id: growth_down_inflation_up, label: Growth- / Inflation+, growth: -1, inflation: 1}
+  - {id: growth_down_inflation_down, label: Growth- / Inflation-, growth: -1, inflation: -1}
+flags:
+  curve_inverted: {greater: goc_2y, lesser: goc_10y}

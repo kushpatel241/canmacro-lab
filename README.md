@@ -1,0 +1,228 @@
+# Canadian Macro Regime & Sector Response Lab
+
+Which Canadian equity sectors have historically performed well under which macroeconomic
+conditions, and does that relationship survive honest testing?
+
+> **Not investment advice.** This is a research project. It covers sector ETFs only and
+> recommends nothing.
+
+**Status: Phase 2 of 8 (data layer), complete except for oil**, which needs a free EIA API key.
+Every other check passes. No analysis exists yet. See [data/verification.md](data/verification.md).
+
+## What this project does not claim
+
+- It does not predict returns or recommend trades.
+- It does not establish how sectors behave in a given regime. The main sample has two Canadian
+  recessions and one complete cycle, so regime results are **indicative, not established**.
+- It does not use true point-in-time data. Publication lags approximate release delays,
+  but later revisions are still present in the history.
+- A historical relationship is not evidence that it will persist. Failures are reported
+  next to averages.
+
+## Set up
+
+Requires Python 3.12 or later.
+
+```
+python -m venv .venv
+.venv/Scripts/activate        # Windows; use `source .venv/bin/activate` elsewhere
+pip install -r requirements.txt
+pip install --no-deps -e .
+```
+
+Copy `.env.example` to `.env` and add a free [EIA API key](https://www.eia.gov/opendata/register.php). Then run the checks:
+
+```
+ruff check .
+mypy --strict src scripts tests
+pytest
+```
+
+Then check the data against its sources:
+
+```
+python scripts/refresh_data.py              # archive new vintages
+python scripts/verify_series.py             # check every series and anchor
+python scripts/validate_equity_series.py    # check the price provider
+```
+
+## Configuration
+
+| File | Contents |
+|---|---|
+| `config/series.yaml` | Data series, publication lags and revision behaviour |
+| `config/regimes.yaml` | Growth/inflation regime definitions |
+| `config/events.yaml` | Event triggers and their mechanisms |
+| `config/sectors.yaml` | Sector ETFs, study panels, mechanism library and price provider |
+| `config/costs.yaml` | Costs, return conventions and random seed |
+| `config/actions.yaml` | Unit splits and distributions published by the issuer |
+| `config/corrections.yaml` | Known errors in provider prices, with evidence and fix |
+| `config/providers.yaml` | Review of each source's terms; unreviewed sources are refused |
+| `config/announcements.yaml` | Bank of Canada rate announcement dates |
+| `config/cycles.yaml` | Canadian recession dates |
+
+Publication lags count from the end of the reference period: CPI 30 days, unemployment 15,
+GZ spread and excess bond premium 20, WTI 8, other market prices 0. WTI is
+not 0 because the EIA posts its daily prices once a week. Default costs are 10 basis points per
+unit of one-way turnover and 1.0% a year to borrow for shorts.
+
+## Data sources
+
+Bank of Canada, Statistics Canada, the Federal Reserve Board, the US Treasury, the US Energy
+Information Administration, and Yahoo Finance through yfinance.
+[DATA_TERMS.md](DATA_TERMS.md) lists the terms for each.
+
+### How much history there is
+
+Results are reported on two panels, to December 2026:
+
+| Panel | Funds | From | Years | Canadian recessions | Full cycles |
+|---|---|---|---|---|---|
+| **Primary** | XIC, XFN, XEG, XMA | 2005-12-28 | 21.0 | 2 | 1 |
+| **Secondary**, a robustness check | The same plus XUT | 2012-01-24 | 14.9 | 1 | 0 |
+
+XIC is the benchmark; the others hold financials, energy, materials and utilities. A full cycle
+runs from one peak to the next, or one trough to the next. Oil is not included yet. The EIA's
+daily series begins in January 1986, so it should not shorten either panel.
+
+A third panel is possible but has not been built: financials and energy only, from 2001-03-29
+(25.7 years). It has the same two recessions, but adds the Bank of Canada's cuts from 5.00% to
+2.00% in 2001 and 2002, the rise to 3.25% and the return to 2.00% in 2004. That would mainly help
+the question of how sensitive financials are to interest rates.
+
+### How results will be reported
+
+These rules apply from Phase 3:
+
+- Every regime and event statistic is shown with a 95% confidence interval from a stationary
+  block bootstrap. If the interval spans zero, the result is labelled "not distinguishable from
+  zero in this sample".
+- Each regime shows its number of months in both panels, with a warning below 24, and the smallest
+  difference in monthly sector return that many months could detect.
+- Every headline result appears on both panels side by side, with a "stable across panels: yes/no"
+  column. The panels are never averaged, and disagreement is reported as a finding.
+
+### Joined series
+
+- **USD/CAD** uses the Bank of Canada's noon rate until 2016-12-30 and its daily average from
+  2017-01-03. The Bank [replaced one with the other](https://www.bankofcanada.ca/2016/12/bank-canada-announces-details-forthcoming-changes/)
+  in 2017. On the 82 days when both exist, they differ by 0.01% on average. The noon rate is one
+  moment and the newer rate is a day's average, so daily volatility is not strictly comparable
+  across the join.
+- **The policy rate** comes from Statistics Canada's copy of the same series from March 1999, and
+  from the Bank itself from 2009-04-21. The two agree on all 4,597 shared days. Earlier values
+  exist but are left out: until 1996 the target moved almost daily inside an operating band.
+
+### ETF prices
+
+Prices come through a provider interface, so the source can be replaced without changing
+anything downstream. The only provider built so far is **yfinance, an unofficial client.
+Yahoo's terms restrict automated access.** Prices are adjusted for distributions (total return),
+cached for 20 hours and never committed.
+
+`scripts/validate_equity_series.py` checks them in two ways:
+
+1. **Hard gate.** Every split Yahoo reports must match the issuer's published record. The script
+   also tests whether Yahoo applied each one: the TSX quotes in whole cents, so adjusted prices
+   fall off the cent grid. For the core funds, the last year of cash distributions must match too.
+2. **Soft check.** Returns are compared with the issuer's published returns. Those are based on
+   net asset value (NAV) while trades happen at market price, so a gap is expected. Each gap must
+   be under 0.5 points a year and explained, or the check fails.
+
+**Yahoo needed five corrections.** At some year-ends a fund pays a distribution in new units and
+merges them back at once. Holders keep the same units at the same value, but Yahoo recorded a
+split and lowered later returns. This affected XIC (2021), XRE (2021) and XIT (2020, 2021 and
+2024). Yahoo lists the same kind of event for XUT and XST but never applied it to their prices,
+so those need no correction. `config/corrections.yaml` holds the evidence for each one.
+
+**The premium or discount to NAV was not measured.** That needs daily NAV data, and no source was
+found whose terms allow collecting it. Gaps are instead explained by elimination: an error inside
+a window must also appear in every longer window ending on the same day. This cannot detect
+small errors in the longest window. For ten years, that means a total below roughly half a percent.
+
+**How the issuer's returns were obtained.** An AI assistant opened RBC Global Asset Management's
+five product pages in a browser on 2026-12-28 and copied twenty published 1, 3, 5 and 10-year
+returns as of 2026-11-30. No code here fetches them. RBC's terms restrict reproducing its
+material without consent, so the figures are not in this repository; see
+[DATA_TERMS.md](DATA_TERMS.md).
+
+To repeat the check, read the returns from the product pages linked in
+[data/verification.md](data/verification.md) and save them as
+`data/reference/issuer_returns.local.json`, which git ignores. Without that file the check stops
+with an error; it never passes silently. The format, with an invented number, is:
+
+```
+{"as_of": "2026-11-30", "captured": "2026-12-28",
+ "funds": {"XIC.TO": {"source_url": "https://...", "returns": {"1": 9.9}}}}
+```
+
+## Which of our inputs revise
+
+Some providers change past values after publishing them. A backtest that uses today's version
+then knows things nobody knew at the time.
+
+| Series | Past values change? | Basis | Effect on the historical backtest |
+|---|---|---|---|
+| Unemployment rate | **Yes** | [Documented](https://www150.statcan.gc.ca/n1/daily-quotidien/250124/dq250124a-eng.htm) | Hindsight in the growth factor. May 2020 was published as 13.7% and is now 14.2%. |
+| GZ credit spread | **Yes** | Measured | Hindsight in the growth factor, measured below. |
+| Excess bond premium | **Yes** | [Documented](https://www.federalreserve.gov/econres/notes/feds-notes/updating-the-recession-risk-and-the-excess-bond-premium-20161006.html) | None at present: no rule uses it. |
+| CPI, not seasonally adjusted | No | [Documented](https://www23.statcan.gc.ca/imdb/p2SV.pl?Function=getSurvey&SDDS=2301): "never revised" | None beyond the publication lag. |
+| Bank of Canada policy rate | No | An announced decision | None. Since 2022 the data shows each change one business day after its announcement. |
+| USD/CAD, Canada yields, WTI, US term spread | Not expected | **No policy found** | Assumed none. The cache logs a warning if a past value changes. |
+| ETF prices | **Yes**, by design | Adjusted for later distributions | Returns are unaffected, but past price levels are not the ones traded. |
+
+Every series marked "Yes" except ETF prices carries `revises_retroactively: true`. Each download
+is saved unmodified in `data/vintages/`, and loading it logs a warning. The live portfolio must
+use only the version available on the signal date. Archiving began on 2026-12-28, so nothing
+before that date is point-in-time.
+
+## Known limitations
+
+- **The sample is small, so regime results are indicative, not established.** The primary panel
+  covers two Canadian recessions (2008-09 and 2020) and one complete cycle. The 2020 recession was
+  a pandemic shock met with an unprecedented policy response, and may not generalize. The
+  secondary panel has only the 2020 recession and no complete cycle.
+- Point-in-time data is approximated, as described above.
+- **The credit spread history is not point-in-time.** The Federal Reserve Board says the
+  entire history of the excess bond premium (EBP) may revise each month. The historical
+  backtest uses the latest version, so its regime classification benefits from hindsight that
+  a real-time user would not have had. See the measurements below.
+- **The unemployment history is not point-in-time either.** No archive of past versions was
+  found, so its effect on past regimes has not been measured.
+- Government of Canada yields start in January 2001, so expanding averages have little history
+  behind them in the first years after that.
+- **No direct measure of global or Chinese industrial activity.** The Dallas Fed index was dropped
+  because its reuse terms are unclear and no rule used it. Oil stands in as a partial proxy for
+  global demand, which matters most for materials.
+- Cash distributions are checked one by one for the core funds' latest year only. The optional
+  funds (XST, XIT, XRE) have no return comparison at all.
+- Yahoo's XUT prices start in January 2012, nine months after the fund's inception.
+- Sector ETFs carry survivorship and inception-date constraints.
+- Rare events have few historical episodes, so their averages are weak evidence.
+- Options are not modelled.
+
+### How much the credit spread history has changed
+
+Measured on 2026-12-28 by comparing the August 2022 version of the file, from the Internet
+Archive, with the current one:
+
+| | GZ spread | EBP |
+|---|---|---|
+| Average absolute change, 595 months | 0.039 points | 0.038 points |
+| Largest change | 0.263 points (June 1980) | 0.250 points (July 1980) |
+| Months where the sign changed, all history | 17 of 536 | 33 of 595 |
+| Months where the sign changed, since 2001 | 1 of 259 | 17 of 259 |
+
+For the GZ spread, "sign" means the sign of its expanding-window z-score, which is what the
+growth factor uses. For the EBP it means the sign of the value itself. The GZ spread's
+history was not stable either: it was restated between the April and June 2025 versions.
+These figures cover revisions since August 2022 only, so they understate the total.
+
+From 2026-12-28, each new version is saved unmodified in `data/vintages/ebp/`. The live
+portfolio must use only the version available on the signal date.
+
+## How the live record will be proven
+
+From Phase 7, a GitHub Actions job will commit and push each day's signal file on the day
+it is generated. The commit timestamp shows when the signal was made. Because a commit date
+can be set by hand, the matching GitHub Actions run record is the independent check.

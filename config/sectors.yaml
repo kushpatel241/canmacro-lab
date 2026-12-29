@@ -1,0 +1,51 @@
+# Sector universe and mechanism library (section 7). `direction` is the expected effect on
+# the sector when the driver RISES. `source` stays null until a real citation is confirmed.
+# Unofficial client; see providers.yaml. Known defects are fixed in corrections.yaml.
+price_provider: yahoo
+# Largest gap to the issuer's NAV return, in points a year, that may be put down to the
+# fund's premium or discount. Anything larger fails the price check.
+max_nav_gap: 0.5
+# Every headline result is reported on both panels, side by side. They are never averaged.
+panels:
+  primary: {start: 2005-12-28, sectors: [financials, energy, materials]}
+  secondary: {start: 2012-01-24, sectors: [financials, energy, materials, utilities]}
+benchmark: {ticker: XIC.TO, name: TSX capped composite}
+sectors:
+  financials:
+    ticker: XFN.TO
+    optional: false
+    mechanisms:
+      - {driver: policy rate, direction: mixed, mechanism: "Higher rates can widen net interest margins but also slow loan growth and raise credit losses.", source: null}
+      - {driver: yield curve slope, direction: positive, mechanism: "Banks borrow short and lend long, so a steeper curve widens the lending spread.", source: null}
+      - {driver: unemployment, direction: negative, mechanism: "Job losses raise defaults, which forces higher credit loss provisions.", source: null}
+      - {driver: housing, direction: positive, mechanism: "A stronger housing market supports mortgage growth and collateral values.", source: null}
+      - {driver: credit spreads, direction: negative, mechanism: "Wider spreads raise wholesale funding costs and signal rising default risk.", source: null}
+  energy:
+    ticker: XEG.TO
+    optional: false
+    mechanisms:
+      - {driver: WTI and natural gas prices, direction: positive, mechanism: "Commodity prices feed directly into producer revenue while many costs are fixed.", source: null}
+      - {driver: global demand, direction: positive, mechanism: "Stronger global activity raises fuel consumption and supports prices.", source: null}
+      - {driver: USD/CAD, direction: positive, mechanism: "Revenue is priced in US dollars and many costs are in Canadian dollars, so a weaker CAD widens margins.", source: null}
+      - {driver: takeaway capacity, direction: positive, mechanism: "More pipeline capacity narrows the discount on Canadian crude.", source: null}
+      - {driver: carbon policy, direction: negative, mechanism: "Stricter carbon pricing or caps raise operating costs and limit expansion.", source: null}
+  materials:
+    ticker: XMA.TO
+    optional: false
+    mechanisms:
+      - {driver: metal prices, direction: positive, mechanism: "Metal prices feed directly into miners' revenue while many costs are fixed.", source: null}
+      - {driver: Chinese construction and industrial demand, direction: positive, mechanism: "China is a dominant buyer of industrial metals, so its activity moves their prices.", source: null}
+      - {driver: real interest rates and USD, direction: negative, mechanism: "Higher real rates and a stronger US dollar raise the opportunity cost of holding gold.", source: null}
+      - {driver: global manufacturing activity, direction: positive, mechanism: "Manufacturing growth raises demand for industrial metals.", source: null}
+  utilities:
+    ticker: XUT.TO
+    optional: false
+    mechanisms:
+      - {driver: long-term interest rates, direction: negative, mechanism: "Stable dividends make utilities trade like long bonds, so higher yields lower their value.", source: null}
+      - {driver: regulated rate decisions, direction: positive, mechanism: "Higher allowed returns on equity raise regulated earnings.", source: null}
+      - {driver: inflation, direction: negative, mechanism: "Costs rise at once while regulated prices adjust only after a lag.", source: null}
+      - {driver: recession risk, direction: positive, mechanism: "Demand for power and gas is steady, so earnings hold up better than the market's.", source: null}
+      - {driver: capital expenditure cycle, direction: mixed, mechanism: "Investment grows the regulated asset base but is funded with debt and new equity.", source: null}
+  staples: {ticker: XST.TO, optional: true, mechanisms: []}
+  info_tech: {ticker: XIT.TO, optional: true, mechanisms: []}
+  reits: {ticker: XRE.TO, optional: true, mechanisms: []}

@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "canmacro-lab"
+version = "0.1.0"
+description = "Canadian macro regimes, TSX sector responses, and honest testing of both."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+# Exact versions are pinned in requirements.txt.
+dependencies = [
+    "streamlit",
+    "plotly",
+    "pandas",
+    "numpy",
+    "scipy",
+    "statsmodels",
+    "yfinance",
+    "requests",
+    "feedparser",
+    "pydantic>=2",
+    "PyYAML",
+    "python-dotenv",
+    "pyarrow",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--strict-markers --strict-config"
+
+[tool.coverage.run]
+branch = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# NPY002 bans the legacy global numpy.random functions (brief A5).
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "PD", "NPY", "RUF"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+mypy_path = "src"
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["plotly.*", "yfinance.*"]
+ignore_missing_imports = true

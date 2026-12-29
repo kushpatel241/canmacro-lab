@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pip install --no-deps -e .
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy --strict src scripts tests
+      - run: pytest --cov=canmacro --cov-report=
+      # Each package must reach 80% on its own; a combined total could hide a weak one.
+      - run: coverage report --include="src/canmacro/backtest/*" --fail-under=80
+      - run: coverage report --include="src/canmacro/validation/*" --fail-under=80
+      - run: coverage report --include="src/canmacro/features/*" --fail-under=80

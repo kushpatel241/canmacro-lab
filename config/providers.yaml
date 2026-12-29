@@ -1,0 +1,68 @@
+# Terms of every source. Code refuses to contact a host that is not listed here, whose terms
+# have not been reviewed, or whose terms prohibit automated access, unless the project owner
+# has accepted that risk in `owner_exception`. Review the terms BEFORE adding a source.
+providers:
+  boc:
+    name: Bank of Canada
+    hosts: [www.bankofcanada.ca]
+    terms_url: https://www.bankofcanada.ca/terms/
+    terms_reviewed: 2026-12-28
+    automated_access: permitted
+    finding: Content may be freely used, copied and distributed. The terms describe the Valet API and forbid bypassing its request limits.
+  statcan:
+    name: Statistics Canada
+    hosts: [www150.statcan.gc.ca]
+    terms_url: https://www.statcan.gc.ca/en/reference/licence
+    terms_reviewed: 2026-12-28
+    automated_access: permitted
+    finding: Open licence with a source notice. The data comes from the agency's public web data service.
+  frb:
+    name: Federal Reserve Board
+    hosts: [www.federalreserve.gov]
+    terms_url: https://www.federalreserve.gov/disclaimer.htm
+    terms_reviewed: 2026-12-28
+    automated_access: not_addressed
+    finding: Unless otherwise indicated, information on the website is in the public domain.
+  treasury:
+    name: US Treasury
+    hosts: [home.treasury.gov]
+    terms_url: https://home.treasury.gov/utility/site-policies-and-notices
+    terms_reviewed: 2026-12-28
+    automated_access: not_addressed
+    finding: A US government source. Its site policies page has no reuse statement.
+  eia:
+    name: US Energy Information Administration
+    hosts: [api.eia.gov]
+    terms_url: https://www.eia.gov/about/copyrights_reuse.php
+    terms_reviewed: 2026-12-28
+    automated_access: permitted
+    finding: US government publications are in the public domain. The data comes from a public API with a free key.
+  yahoo:
+    name: Yahoo Finance, through yfinance
+    hosts: []  # yfinance makes its own requests; equities.py checks this entry by name
+    terms_url: https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html
+    terms_reviewed: 2026-12-28
+    automated_access: prohibited
+    owner_exception: Accepted by the project owner on 2026-12-28 on three conditions. The README says so, prices are cached, and raw prices are never committed.
+    finding: The general terms prohibit automated access and redistribution without permission.
+  rbcgam:
+    name: RBC Global Asset Management
+    hosts: [www.rbcgam.com]
+    terms_url: https://www.rbc.com/legal/
+    terms_reviewed: 2026-12-28
+    automated_access: prohibited
+    finding: Material may not be reproduced, distributed or published without written consent (rbcgam.com), nor gathered or extracted for display elsewhere, whether or not by scraping software, without consent (rbc.com).
+  globenewswire:
+    name: GlobeNewswire
+    hosts: [www.globenewswire.com]
+    terms_url: https://www.globenewswire.com/
+    terms_reviewed: 2026-12-28
+    automated_access: prohibited
+    finding: The site publishes no terms of use, only a privacy notice, and it blocks scripts. BlackRock Canada's press releases are therefore read in a browser, never by code.
+  cdhowe:
+    name: C.D. Howe Institute
+    hosts: [cdhowe.org]
+    terms_url: https://cdhowe.org/terms-conditions/
+    terms_reviewed: 2026-12-28
+    automated_access: not_addressed
+    finding: Content may be reprinted unaltered with attribution, but not sold or used commercially. Four recession dates were read by hand.

@@ -1,0 +1,1 @@
+{"status": "SUCCESS", "object": {"uom": [{"memberUomCode": 17, "memberUomEn": "2002=100", "memberUomFr": "2002=100"}, {"memberUomCode": 239, "memberUomEn": "Percent", "memberUomFr": "Pourcent"}], "frequency": [{"frequencyCode": 1, "frequencyDescEn": "Daily", "frequencyDescFr": "Quotidienne"}, {"frequencyCode": 6, "frequencyDescEn": "Monthly", "frequencyDescFr": "Mensuelle"}]}}

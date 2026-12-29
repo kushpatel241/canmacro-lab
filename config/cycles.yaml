@@ -1,0 +1,8 @@
+# Canadian recessions. Peak is the last month of expansion, trough the last of recession.
+source: C.D. Howe Institute Business Cycle Council
+source_url: https://cdhowe.org/council/business-cycle-council/
+checked: 2026-12-28
+note: In June 2026 the Council declined to call a recession for late 2025 and early 2026.
+recessions:
+  - {peak: 2008-10-01, trough: 2009-05-01}
+  - {peak: 2020-02-01, trough: 2020-04-01}

@@ -1,0 +1,158 @@
+# Data series. `resolved_id` stays null until the provider's label is confirmed and every
+# section 4.1 anchor for the series passes. Analysis code refuses null IDs.
+#
+# publication_lag_days  counts from the end of the reference period (the month, for monthly
+#                       series). It approximates release delay.
+# revises_retroactively true means past values are restated. Each download is then archived
+#                       in data/vintages/<vintage_dir>/ and loading it logs a warning.
+# revision_source       where the provider documents this; null means no policy was found.
+# history               an older series joined on before `join_date`. `same_series` must match
+#                       the current one on every shared day; `method_change` may differ
+#                       slightly, and the seam is tested for a level break.
+# redistributable       false keeps the values out of committed reports.
+series:
+  boc_policy_rate:
+    need: Bank of Canada target for the overnight rate
+    provider: boc
+    candidate_id: V39079
+    resolved_id: V39079
+    frequency: daily
+    unit: percent
+    publication_lag_days: 0
+    revises_retroactively: false
+    revision_note: An announced decision, so there is nothing to re-estimate. No written policy found.
+    revision_source: null
+    redistributable: true
+    history:
+      provider: statcan
+      series_id: v39079
+      start: 1999-03-01  # the target took its present definition in February 1999
+      join_date: 2009-04-21
+      kind: same_series
+      zero_means_missing: false
+      note: Statistics Canada republishes the Bank's own series. Before 1999 the target moved almost daily inside an operating band, so earlier values are not comparable.
+      source_url: https://www.bankofcanada.ca/core-functions/monetary-policy/key-interest-rate/history-key-interest-rate/
+  usdcad:
+    need: Canadian dollars per US dollar
+    provider: boc
+    candidate_id: FXUSDCAD
+    resolved_id: FXUSDCAD
+    frequency: daily
+    unit: CAD per USD
+    publication_lag_days: 0
+    revises_retroactively: false
+    revision_note: A daily average published once. The Bank says it may revise the method, with notice, but states no policy on past values.
+    revision_source: null
+    redistributable: true
+    history:
+      provider: statcan
+      series_id: v121716
+      start: 1950-10-02
+      join_date: 2017-01-03
+      kind: method_change
+      zero_means_missing: true  # the table's footnote says 0 marks a weekend
+      note: Noon spot rate until 2016-12-30, then the average of the day's trades. Both were published until 2017-04-28.
+      source_url: https://www.bankofcanada.ca/2016/12/bank-canada-announces-details-forthcoming-changes/
+  goc_2y:
+    need: Government of Canada 2-year benchmark bond yield
+    provider: boc
+    candidate_id: BD.CDN.2YR.DQ.YLD
+    resolved_id: BD.CDN.2YR.DQ.YLD
+    frequency: daily
+    unit: percent
+    publication_lag_days: 0
+    revises_retroactively: false
+    revision_note: A market yield. No written policy found.
+    revision_source: null
+    redistributable: false  # proprietary to CanDeal
+  goc_10y:
+    need: Government of Canada 10-year benchmark bond yield
+    provider: boc
+    candidate_id: BD.CDN.10YR.DQ.YLD
+    resolved_id: BD.CDN.10YR.DQ.YLD
+    frequency: daily
+    unit: percent
+    publication_lag_days: 0
+    revises_retroactively: false
+    revision_note: A market yield. No written policy found.
+    revision_source: null
+    redistributable: false  # proprietary to CanDeal
+  cpi:
+    need: Canada CPI all-items, monthly index, 2002=100, not seasonally adjusted
+    provider: statcan
+    candidate_id: v41690973
+    resolved_id: v41690973
+    frequency: monthly
+    unit: index 2002=100
+    publication_lag_days: 30
+    revises_retroactively: false
+    revision_note: Statistics Canada states that the non-seasonally adjusted series of the CPI are never revised.
+    revision_source: https://www23.statcan.gc.ca/imdb/p2SV.pl?Function=getSurvey&SDDS=2301
+    redistributable: true
+  unemployment_rate:
+    need: Canada unemployment rate, monthly, seasonally adjusted
+    provider: statcan
+    candidate_id: v2062815
+    resolved_id: v2062815
+    frequency: monthly
+    unit: percent
+    publication_lag_days: 15
+    revises_retroactively: true
+    vintage_dir: statcan_unemployment
+    revision_note: Restated for three years back each January, and further back after each census. The last long revision covered 1987 to 2024.
+    revision_source: https://www150.statcan.gc.ca/n1/daily-quotidien/250124/dq250124a-eng.htm
+    redistributable: true
+  wti:
+    need: WTI crude oil spot price at Cushing
+    provider: eia
+    candidate_id: RWTC
+    resolved_id: null
+    frequency: daily
+    unit: USD per barrel
+    # Not 0: the EIA posts daily prices once a week, on Wednesdays, so a value can first be
+    # seen up to a week later. Eight days leaves one for holiday weeks.
+    publication_lag_days: 8
+    revises_retroactively: false
+    revision_note: A market price. No written policy found.
+    revision_source: null
+    redistributable: true
+  # The Fed file is posted around the fourth business day of the next month, or later when
+  # that falls in an FOMC blackout, hence 20 days.
+  gz_spread:
+    need: Gilchrist-Zakrajsek US corporate credit spread
+    provider: frb
+    candidate_id: gz_spread
+    resolved_id: gz_spread
+    frequency: monthly
+    unit: percentage points
+    publication_lag_days: 20
+    revises_retroactively: true
+    vintage_dir: ebp
+    revision_note: The warning on the Fed's page names the EBP, but archived files show the GZ spread was restated too.
+    revision_source: https://www.federalreserve.gov/econres/notes/feds-notes/updating-the-recession-risk-and-the-excess-bond-premium-20161006.html
+    redistributable: true
+  ebp:
+    need: Excess bond premium component of the GZ spread
+    provider: frb
+    candidate_id: ebp
+    resolved_id: ebp
+    frequency: monthly
+    unit: percentage points
+    publication_lag_days: 20
+    revises_retroactively: true
+    vintage_dir: ebp
+    revision_note: The Federal Reserve Board says the entire history may revise each month.
+    revision_source: https://www.federalreserve.gov/econres/notes/feds-notes/updating-the-recession-risk-and-the-excess-bond-premium-20161006.html
+    redistributable: true
+  us_term_spread:
+    need: US 10-year minus 2-year Treasury term spread
+    provider: treasury
+    candidate_id: 10 Yr - 2 Yr
+    resolved_id: null
+    frequency: daily
+    unit: percentage points
+    publication_lag_days: 0
+    revises_retroactively: false
+    revision_note: The curve method changed on 2021-12-06. No policy on restating past values was found.
+    revision_source: null
+    redistributable: true

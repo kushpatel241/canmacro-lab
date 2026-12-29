@@ -1,0 +1,47 @@
+# Known defects in provider prices. Each entry undoes one adjustment, on one fund, on one
+# date. It is applied only while the provider still shows the defect exactly as described,
+# and otherwise raises an error, so a fix at the provider cannot be corrected twice.
+#
+# Yahoo also lists factors for XUT (2021) and XST (2021, 2024), but never applied them to its
+# prices, so those funds need no correction. A blanket rule would break them.
+corrections:
+  - provider: yahoo
+    ticker: XIC.TO
+    date: 2021-12-30
+    reported_factor: 0.987
+    correct_factor: 1.0
+    issuer_evidence: BlackRock Canada reported a $0.37717 reinvested capital gains distribution per unit for 2021, with the new units consolidated at once so that the unit count did not change.
+    source_url: "https://www.globenewswire.com/news-release/2021/12/30/2359434/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"
+    fix: Multiply all prices before 2021-12-30 by 0.987, which removes the false adjustment.
+  - provider: yahoo
+    ticker: XRE.TO
+    date: 2021-12-30
+    reported_factor: 0.988
+    correct_factor: 1.0
+    issuer_evidence: BlackRock Canada reported a $0.24546 reinvested capital gains distribution per unit for 2021, with the new units consolidated at once so that the unit count did not change.
+    source_url: "https://www.globenewswire.com/news-release/2021/12/30/2359434/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"
+    fix: Multiply all prices before 2021-12-30 by 0.988, which removes the false adjustment.
+  - provider: yahoo
+    ticker: XIT.TO
+    date: 2020-12-30
+    reported_factor: 0.947
+    correct_factor: 1.0
+    issuer_evidence: BlackRock Canada reported a $2.55091 reinvested capital gains distribution per unit for 2020, with the new units consolidated at once so that the unit count did not change.
+    source_url: "https://www.globenewswire.com/news-release/2020/12/31/2151924/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"
+    fix: Multiply all prices before 2020-12-30 by 0.947, which removes the false adjustment.
+  - provider: yahoo
+    ticker: XIT.TO
+    date: 2021-12-30
+    reported_factor: 0.942
+    correct_factor: 1.0
+    issuer_evidence: BlackRock Canada reported a $3.23066 reinvested capital gains distribution per unit for 2021, with the new units consolidated at once so that the unit count did not change.
+    source_url: "https://www.globenewswire.com/news-release/2021/12/30/2359434/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"
+    fix: Multiply all prices before 2021-12-30 by 0.942, which removes the false adjustment.
+  - provider: yahoo
+    ticker: XIT.TO
+    date: 2024-12-30
+    reported_factor: 0.984
+    correct_factor: 1.0
+    issuer_evidence: BlackRock Canada reported a $1.08206 reinvested capital gains distribution per unit for 2024, with the new units consolidated at once so that the unit count did not change.
+    source_url: "https://www.globenewswire.com/news-release/2024/12/28/3002377/0/en/BlackRock-Canada-Announces-Final-Annual-Reinvested-Capital-Gains-Distributions-for-the-iShares-ETFs.html"
+    fix: Multiply all prices before 2024-12-30 by 0.984, which removes the false adjustment.
