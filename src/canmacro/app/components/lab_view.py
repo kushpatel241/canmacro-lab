@@ -1,10 +1,12 @@
 """Wording and tables for strategies built in the Strategy Lab."""
 
+import numpy as np
 import pandas as pd
 
 from canmacro.app.components import display
 from canmacro.backtest.strategy import Basis, Strategy
 from canmacro.config import Config, ValidationConfig
+from canmacro.live.expected import Expected
 from canmacro.validation import deflated_sharpe, lab, metrics
 
 TRIGGERS = {
@@ -23,7 +25,7 @@ OTHERWISE = {
 }
 WHY = (
     "**Nothing built on this page can be validated here.** The trial count behind the Deflated "
-    "Sharpe is borrowed from a different strategy family, so here it is a diagnostic, not a "
+    "Sharpe is borrowed from other strategies, so here it is a diagnostic, not a "
     "verdict. You have also seen the whole history, so even the later months are not truly unseen. "
     "A strategy is only validated once a script has registered it and rerun it. Until then the "
     "answer can only be *fails* or *not validated*."
@@ -177,6 +179,72 @@ def comparison(test: pd.Series) -> str:
         f"{test['difference']:+.2f} (95% interval {low:+.2f} to {high:+.2f}{clear}), "
         f"p = {test['p_value']:.3f}."
     )
+
+
+DRAWDOWN_ON_CHART = "Monthly data misses falls inside a month, so real falls were deeper."
+DRAWDOWN_WARNING = (
+    "**Maximum drawdown is understated here.** Monthly data misses the low points inside a month. "
+    "In the reference case, all four sectors held equally since 2012, it shows -29% where daily "
+    "data shows -43%: 14 points too mild. Calmar divides by the same figure, so it looks too good."
+)
+
+DAILY_NOTE = (
+    "Daily figures come from the published backtest of the live rule, which also covers XIC and "
+    "the equal-weight portfolio. They are shown where the periods and costs match. A strategy you "
+    "build here has no daily figure, so expect its real worst fall to be deeper than the one shown."
+)
+
+
+def daily_drawdowns(
+    result: lab.Result, strategy: Strategy, published: Expected, rule: Strategy
+) -> pd.Series:
+    """Worst falls in daily data, in the order of `result.metrics`, and NaN where none is published.
+
+    The published run is the live rule's. It also holds XIC and the equal-weight portfolio, which
+    are the same for every strategy that is tested over the same periods.
+    """
+    panel = str(result.test["panel"])
+    known = published.tests[published.tests["panel"] == panel]
+    # Monthly samples start and end on trade days, so the split may fall a day or so later.
+    if known.empty or any(
+        abs(pd.Timestamp(str(known[key].iloc[0])) - pd.Timestamp(str(result.test[key])))
+        > pd.Timedelta(days=5)
+        for key in ("opened", "split")
+    ):
+        return pd.Series(np.nan, index=result.metrics.index)
+    keys = ["sample", "portfolio", "costs"]
+    daily = published.metrics[published.metrics["panel"] == panel].set_index(keys)["max_drawdown"]
+    found = daily.reindex(pd.MultiIndex.from_frame(result.metrics[keys])).to_numpy()
+    same_rule = strategy.model_copy(update={"basis": rule.basis}) == rule
+    same_costs = strategy.transaction_cost_bps == rule.transaction_cost_bps
+    valid = (result.metrics["portfolio"] != "Strategy") | same_rule
+    valid &= (result.metrics["costs"] == "gross") | same_costs
+    return pd.Series(found, index=result.metrics.index).where(valid)
+
+
+def worst_falls(result: lab.Result, daily: pd.Series) -> dict[str, float]:
+    """The published daily worst falls over the whole period, for the lines on the chart."""
+    whole = result.metrics["sample"] == "Whole period"
+    found = {}
+    # XIC is bought once, so costs do not change its worst fall.
+    for name, portfolio, costs in (
+        ("XIC", "XIC buy and hold", "gross"),
+        ("Strategy", "Strategy", "net"),
+    ):
+        rows = result.metrics
+        value = daily[whole & (rows["portfolio"] == portfolio) & (rows["costs"] == costs)]
+        if value.notna().any():
+            found[name] = float(value.iloc[0])
+    return found
+
+
+def monthly_measures(found: pd.DataFrame, daily: pd.Series) -> pd.DataFrame:
+    """The metrics table with the monthly drawdown marked and the daily one beside it."""
+    shown, title = measures(found), display.METRICS["max_drawdown"][0]
+    place = list(shown.columns).index(title)
+    beside = ["not published" if pd.isna(v) else f"{v:.1f}%" for v in daily]
+    shown.insert(place + 1, f"{title}, daily data", beside)
+    return shown.rename(columns={title: f"⚠ {title}, monthly data (understated)"})
 
 
 def measures(found: pd.DataFrame) -> pd.DataFrame:

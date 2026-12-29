@@ -66,7 +66,11 @@ def equity(paths: pd.DataFrame, split: str) -> go.Figure:
     return plain(figure, "Value of 1 invested, after costs (log scale)", 380)
 
 
-def drawdown(paths: pd.DataFrame) -> go.Figure:
+def drawdown(
+    paths: pd.DataFrame, warning: str = "", daily: dict[str, float] | None = None
+) -> go.Figure:
+    """`warning` is printed on the chart itself. `daily` holds worst falls known from daily data."""
+
     def fall(values: pd.Series) -> pd.Series:
         below: pd.Series = 100 * (values / values.cummax() - 1)
         return below
@@ -77,7 +81,24 @@ def drawdown(paths: pd.DataFrame) -> go.Figure:
             line(paths.index, fall(paths["benchmark"]), "XIC buy and hold", MUTED, ".1f"),
         ]
     )
-    return plain(figure, "Fall from the previous peak, after costs", 300, "%")
+    title = "Fall from the previous peak, after costs"
+    if not warning:
+        return plain(figure, title, 300, "%")
+    for name, value in (daily or {}).items():
+        colour = MUTED if name == "XIC" else REGIME_COLOURS[0]
+        figure.add_hline(
+            y=value,
+            line={"width": 1.5, "dash": "dash", "color": colour},
+            annotation={
+                "text": f"{name}, worst fall in daily data: {value:.1f}%",
+                "font": {"size": 12, "color": INK},
+            },
+            annotation_position="top right" if name == "XIC" else "bottom right",
+        )
+    if daily:  # room for the lines and their labels
+        figure.update_yaxes(range=[min(daily.values()) - 8, 2])
+    plain(figure, f"{title}<br><span style='font-size:12px'><b>{warning}</b></span>", 380, "%")
+    return figure.update_layout(margin={"t": 95})
 
 
 def exposure(paths: pd.DataFrame) -> go.Figure:

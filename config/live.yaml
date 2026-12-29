@@ -1,9 +1,19 @@
 # The live paper portfolio (section 11). Research experiment, not a recommendation.
 #
 # The rule must be one that scripts/register_strategies.py has registered and judged. It may not
-# change after the first signal: a new rule needs a new record. Nothing is written to live/ while
-# it is null.
-strategy: null
+# change after the first signal: a new rule needs a new record.
+# Fixed on 2026-12-29, before it was run on any real return (PREREGISTRATION.md, section 10).
+strategy:
+  basis: daily
+  trigger: regime
+  setting: growth_up_inflation_up
+  watch: each
+  weights: {XEG.TO: 0.5, XMA.TO: 0.5}
+  slots: {XEG.TO: 0.5, XMA.TO: 0.5}
+  otherwise: benchmark
+  hold_months: 1
+  transaction_cost_bps: 10.0
 panel: primary  # whose backtest supplies the expected range
-expected_days: 756  # how far ahead the range is drawn, about three years
+checkpoints: [252, 504, 756]  # trading days at which the prediction is judged; the last decides
+min_active_days: 63  # fewer days than this away from XIC, and the answer is "not tested"
 min_tracking_days: 20  # tracking error is not shown before this many days

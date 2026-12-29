@@ -38,7 +38,7 @@ def read(path: Path) -> list[Strategy]:
 
 def judge(
     strategies: Sequence[Strategy], config: Config, data: market.Market, path: Path
-) -> list[tuple[Strategy, list[pd.Series]]]:
+) -> list[tuple[Strategy, list[pd.Series], list[lab.Result]]]:
     """Run everything, register everything, and only then work out any verdict."""
     marks, runs = config.validation, []
     versions: dict[str, market.Market | market.Monthly] = {
@@ -71,7 +71,7 @@ def judge(
                 row[f"{against}_trials"] = counted.count
             row["verdict"] = assessment.verdict(row, marks)
             rows.append(row)
-        judged.append((strategy, rows))
+        judged.append((strategy, rows, results))
     return judged
 
 
@@ -126,7 +126,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     parser.add_argument("file", type=Path, help="strategies.json from the Strategy Lab page")
     chosen = parser.parse_args(arguments)
     config, data = load_config(), fetch()
-    for strategy, rows in judge(read(chosen.file), config, data, registry.PATH):
+    for strategy, rows, _ in judge(read(chosen.file), config, data, registry.PATH):
         key = hashlib.sha256(strategy.model_dump_json().encode()).hexdigest()[:12]
         write_section(REPORT, key, report(strategy, rows, config, data))
         for row in rows:

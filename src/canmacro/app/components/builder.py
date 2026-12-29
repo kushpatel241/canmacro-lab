@@ -10,6 +10,7 @@ from canmacro.app.components import charts, display, lab_view, session
 from canmacro.backtest.strategy import Basis, Strategy
 from canmacro.config import Config
 from canmacro.data import DataError
+from canmacro.live import expected, signals
 from canmacro.validation import assessment, deflated_sharpe, lab, market, registry
 
 CURRENT = "lab_strategy"
@@ -191,6 +192,14 @@ def _diagnostics(
     return borrowed, total
 
 
+def _daily_drawdowns(result: lab.Result, strategy: Strategy, config: Config) -> pd.Series:
+    try:
+        published = expected.load()
+    except DataError:
+        return pd.Series(float("nan"), index=result.metrics.index)
+    return lab_view.daily_drawdowns(result, strategy, published, signals.chosen(config))
+
+
 def show(config: Config, costs: dict[str, float], periods: pd.DataFrame) -> None:
     st.markdown(lab_view.WHY)
     try:
@@ -276,13 +285,23 @@ def show(config: Config, costs: dict[str, float], periods: pd.DataFrame) -> None
     )
     shown = results.get(panel) or next(iter(results.values()))
     st.plotly_chart(charts.equity(shown.paths, str(shown.test["split"])), key="equity")
-    st.plotly_chart(charts.drawdown(shown.paths), key="drawdown")
+    daily = _daily_drawdowns(shown, strategy, config) if basis == "monthly" else None
+    if daily is None:
+        st.plotly_chart(charts.drawdown(shown.paths), key="drawdown")
+    else:
+        warning, known = lab_view.DRAWDOWN_ON_CHART, lab_view.worst_falls(shown, daily)
+        st.plotly_chart(charts.drawdown(shown.paths, warning, known), key="drawdown")
     st.plotly_chart(charts.exposure(shown.paths), key="exposure")
     st.caption(lab_view.exposure_note(shown.paths, shown.periods))
     if strategy.shorts:
         st.markdown(f"**Shorts:** {display.short_note(costs)}")
     st.subheader("All metrics")
-    st.table(lab_view.measures(shown.metrics), hide_index=True)
+    if daily is None:
+        st.table(lab_view.measures(shown.metrics), hide_index=True)
+    else:
+        st.warning(lab_view.DRAWDOWN_WARNING)
+        st.table(lab_view.monthly_measures(shown.metrics, daily), hide_index=True)
+        st.caption(lab_view.DAILY_NOTE)
     st.caption(display.METRIC_NOTE if basis == "daily" else display.MONTHLY_METRIC_NOTE)
     st.subheader("Every holding period that was run")
     st.table(lab_view.holding_periods(shown.holding, strategy), hide_index=True)

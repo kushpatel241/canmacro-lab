@@ -4,6 +4,7 @@ import datetime as dt
 import hashlib
 import json
 import subprocess
+from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -19,11 +20,11 @@ from synthetic import CONFIG, macro, prices
 from canmacro.app.components import live_view
 from canmacro.backtest import strategy as design
 from canmacro.backtest.strategy import Signals, Strategy
-from canmacro.config import ROOT
+from canmacro.config import ROOT, load_config
 from canmacro.data import DataError
 from canmacro.features import regimes
 from canmacro.live import expected, ledger, signals
-from canmacro.validation import lab, registry
+from canmacro.validation import assessment, lab, registry
 
 PAGE = ROOT / "src" / "canmacro" / "app" / "pages" / "4_live_portfolio.py"
 MACRO, PRICES = macro(), prices()
@@ -274,15 +275,91 @@ def test_no_committed_live_record_was_ever_changed() -> None:
 def test_expected_range_matches_theory_for_independent_returns() -> None:
     rng = np.random.default_rng(4)
     returns = pd.Series(rng.normal(0.0004, 0.01, 4000))
-    fan = expected.fan(returns, 250, 4000, 42)
+    fan = expected.own_range(returns, 250, 4000, 42)
+    shares = list(expected.SHARES)
     logs = np.log1p(returns)
     for day in (20, 250):
         centre, spread = logs.mean() * day, logs.std() * np.sqrt(day)
         theory = np.exp([centre - 1.96 * spread, centre, centre + 1.96 * spread])
-        assert fan.loc[day].to_numpy() == pytest.approx(theory, rel=0.02)
-    pd.testing.assert_frame_equal(fan, expected.fan(returns, 250, 4000, 42))
+        assert fan.loc[day, shares].to_numpy() == pytest.approx(theory, rel=0.02)
+    pd.testing.assert_frame_equal(fan, expected.own_range(returns, 250, 4000, 42))
     with pytest.raises(ValueError, match="shorter than"):
-        expected.fan(returns.iloc[:100], 250, 500, 42)
+        expected.own_range(returns.iloc[:100], 250, 500, 42)
+
+
+def test_range_against_xic_matches_theory_and_allows_for_clusters() -> None:
+    rng, shares = np.random.default_rng(3), list(expected.SHARES)
+    gaps = pd.Series(rng.normal(0.0003, 0.004, 5000))
+    chance, _ = expected.relative_range(gaps, True, 500, 4000, 42)
+    spread = gaps.std() * np.sqrt(500)
+    assert chance.loc[500, shares].to_numpy() == pytest.approx(
+        np.exp([-1.96 * spread, 0, 1.96 * spread]), rel=0.02
+    )
+    kept, _ = expected.relative_range(gaps, False, 500, 4000, 42)
+    moved = kept["middle"] / chance["middle"]
+    assert moved.loc[500] == pytest.approx(np.exp(500 * gaps.mean()), rel=1e-4)
+    # Two-sided at 5% with 80% power needs 2.80 standard errors.
+    yearly = 2.8016 * gaps.std() / np.sqrt(500) * 252
+    assert expected.detectable_gap(chance) == pytest.approx(100 * np.expm1(yearly), rel=0.05)
+    years = (2.8016 * gaps.std() / gaps.mean()) ** 2 / 252
+    assert expected.years_to_detect(gaps, chance) == pytest.approx(years, rel=0.05)
+    assert expected.years_to_detect(-gaps, chance) is None
+    spells = np.repeat(rng.random(50) < 0.3, 100)  # away from XIC for 100 days at a time
+    clustered = pd.Series(np.where(spells, rng.normal(0, 0.008, 5000), 0.0))
+    _, block = expected.relative_range(clustered, True, 500, 500, 42)
+    assert block > 50
+
+
+def _test_row(p_value: float, difference_high: float) -> pd.Series:
+    return pd.Series(
+        {
+            "p_value": p_value,
+            "pbo": 0.01,
+            "benchmark_probability": 0.99,
+            "benchmark_trials": 20,
+            "difference_high": difference_high,
+        }
+    )
+
+
+def test_anything_unclear_is_predicted_to_be_noise() -> None:
+    marks = CONFIG.validation
+    good, poor, unclear = _test_row(0.01, 0.9), _test_row(0.9, -0.1), _test_row(0.4, 0.3)
+    assert expected.predict([good, good], marks) == "edge"
+    assert expected.predict([poor, poor], marks) == "shortfall"
+    for mixed in ([good, unclear], [poor, unclear], [good, poor], [unclear, unclear]):
+        assert expected.predict(mixed, marks) == "within noise"
+
+
+def test_published_prediction_belongs_to_the_live_rule() -> None:
+    config = load_config()
+    published, strategy = expected.load(), signals.chosen(config)
+    assert published.meta["strategy_id"] == signals.identity(strategy)
+    signals.require_registered(strategy, config)
+    rows = [row for _, row in published.tests.iterrows()]
+    assert [row["panel"] for row in rows] == ["primary", "secondary"]
+    assert published.meta["prediction"] == expected.predict(rows, config.validation)
+    for row in rows:
+        assert row["verdict"] == assessment.verdict(row, config.validation)
+    assert len(published.path) == config.live.checkpoints[-1]
+    report = (ROOT / "data" / "live_backtest.md").read_text(encoding="utf-8")
+    for text in (live_view.found(published), live_view.prediction(published, config)):
+        assert text in report
+
+
+def test_rule_and_prediction_are_frozen_by_the_first_signal() -> None:
+    """A changed rule is a new record, never a revision of this one."""
+    if not (ROOT / ".git").exists():
+        pytest.skip("not a git checkout, so there is no history to compare with")
+    added = _git(
+        "log", "--reverse", "--diff-filter=A", "--format=%H", "--", "live/signals/*.json"
+    ).split()
+    if not added:
+        return  # the record has not started
+    fixed = [f"data/results/live_{name}" for name in ("expected.csv", "expected.json", "tests.csv")]
+    for path in [*fixed, "data/live_backtest.md", "config/live.yaml"]:
+        _git("cat-file", "-e", f"{added[0]}~1:{path}")  # published before the first signal
+        assert _git("diff", added[0], "--", path) == "", f"{path} changed after the record began"
 
 
 # --- The script and the workflow ---
@@ -301,7 +378,8 @@ def test_script_runs_day_after_day_and_writes_nothing_half_done(
     monkeypatch.setattr(generate_signal, "fetch", lambda config, today: (MACRO, PRICES))
     monkeypatch.setattr(signals, "require_registered", lambda *_: None)
     meta: dict[str, object] = {"strategy_id": signals.identity(RULE)}
-    monkeypatch.setattr(expected, "load", lambda: expected.Expected(pd.DataFrame(), meta))
+    empty = pd.DataFrame()
+    monkeypatch.setattr(expected, "load", lambda: expected.Expected(empty, empty, empty, meta))
     monkeypatch.setattr(ledger, "PATH", path)
     real_read, real_save, real_write = signals.read, signals.save, ledger.save
     monkeypatch.setattr(signals, "read", lambda: real_read(folder))
@@ -393,16 +471,18 @@ def test_page_compares_the_record_with_the_expected_range(
     made: list[dict[str, Any]] = [
         {**_signal("2014-01-28"), "date": f"{d:%Y-%m-%d}"} for d in wanted.index.delete(10)
     ]
-    fan = expected.fan(data.prices["XIC.TO"].pct_change().dropna(), 60, 500, 42)
-    meta = {"backtest_from": "a", "backtest_to": "b", "resamples": 500, "seed": 42}
-    planned = expected.Expected(fan, meta)
+    planned = expected.load()
     monkeypatch.setattr(signals, "read", lambda: made)
     monkeypatch.setattr(ledger, "read", lambda: rows)
-    monkeypatch.setattr(expected, "load", lambda: planned)
     app = _page()
+    judged = next(t.value for t in app.table if "Predicted range" in t.value.columns)
+    assert judged["Answer"].iloc[0] == f"in {252 - len(rows)} trading days"
     values = {m.label: m.value for m in app.metric}
     assert values["Days of live history"] == str(len(rows)) == str(len(wanted) - 2)
-    assert values["Tracking error vs backtest"].endswith("% a year")
+    assert values["Days away from XIC"] == str(
+        int((rows["target_weights"] != '{"XIC.TO": 1.0}').sum())
+    )
+    assert values["Tracking error"].endswith("%")
     assert any("1 trading day has no signal file" in w.value for w in app.warning)
     assert any("says very little" in m.value for m in app.markdown)
 
@@ -414,10 +494,10 @@ def test_page_compares_the_record_with_the_expected_range(
     )  # nothing was revised, and opening costs do not count
     assert live_view.record(rows.iloc[:10], made, CONFIG).tracking_error is None
     assert "**outside**" in live_view.position(rows.assign(portfolio_cumulative=9.0), planned)
-    longer = pd.concat([rows] * 2, ignore_index=True)
-    assert "no longer be compared" in live_view.position(longer, planned)
-    figure = live_view.chart(rows, planned)
-    assert all(len(trace.x) == len(rows) for trace in figure.data)
+    short = replace(planned, path=planned.path.iloc[:10])
+    assert "no longer be compared" in live_view.position(rows, short)
+    for figure in (live_view.chart(rows, planned), live_view.against_xic(rows, planned)):
+        assert all(len(trace.x) == len(rows) for trace in figure.data)
 
     def absent() -> expected.Expected:
         raise DataError("no expected range has been saved")
@@ -427,6 +507,40 @@ def test_page_compares_the_record_with_the_expected_range(
     with pytest.raises(DataError, match="prepare_live"):
         monkeypatch.undo()
         expected.load(tmp_path)
+
+
+def test_page_opens_with_the_prediction_and_its_limits() -> None:
+    app = _page()
+    order = [h.value for h in app.header]
+    assert order.index("The prediction") < order.index("The record so far")
+    said = " ".join(e.value for e in [*app.markdown, *app.info])
+    assert "does not exist to show that the rule works" in said
+    assert "fails 3 of 3 tests" in said
+    assert "will track XIC within noise" in said
+    assert "0.76 and 1.46 times as much as XIC" in said
+    assert "17% a year" in said
+
+
+def _ledger(days: int, ratio: float, away: int) -> pd.DataFrame:
+    weights = ['{"XEG.TO":0.5,"XMA.TO":0.5}'] * away + ['{"XIC.TO":1.0}'] * (days - away)
+    return pd.DataFrame(
+        {"target_weights": weights, "portfolio_cumulative": ratio, "benchmark_cumulative": 1.0}
+    )
+
+
+def test_prediction_is_judged_only_at_its_checkpoints() -> None:
+    planned = expected.load()
+    for ratio, away, answer in (
+        (1.0, 100, "held up"),
+        (1.5, 100, "did not hold up"),
+        (0.7, 100, "did not hold up"),
+        (1.0, 62, "not tested"),
+        (1.0, 63, "held up"),
+    ):
+        table = live_view.judged(_ledger(756, ratio, away), planned, CONFIG)
+        assert table["Answer"].tolist() == [answer] * 3
+    early = live_view.judged(_ledger(251, 1.0, 100), planned, CONFIG)["Answer"].tolist()
+    assert early == ["in 1 trading day", "in 253 trading days", "in 505 trading days"]
 
 
 def test_page_never_writes_to_the_live_folder() -> None:

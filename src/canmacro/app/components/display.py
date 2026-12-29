@@ -358,6 +358,20 @@ def references(found: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+def families_note(families: pd.Series, config: Config) -> str:
+    """Which trial count judges which registered result."""
+    built = "strategies built in the Lab, the live rule included"
+    names = {config.validation.lab.family: built}
+    each = ", ".join(
+        f"{count} for {names.get(str(family), 'XIC above its average')}"
+        for family, count in families.items()
+    )
+    return (
+        f"A registered result is judged by its own family's count (N): {each}. A strategy you "
+        "build here borrows all of them."
+    )
+
+
 MONTHLY_METRIC_NOTE = (
     "Returns are monthly, from one trade day to the next, and include distributions. CAGR uses "
     "calendar time. Volatility, Sharpe and Sortino are annualized with the square root of 12. The "

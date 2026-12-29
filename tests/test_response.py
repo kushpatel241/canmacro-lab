@@ -253,6 +253,8 @@ def test_lab_page_counts_session_trials_apart_and_never_saves_them() -> None:
     before = registry.PATH.read_bytes()
     app = AppTest.from_file(str(APP / "pages" / "3_strategy_lab.py"), default_timeout=60).run()
     canonical = str(len(registry.read()))
+    trend = registry.family(CONFIG.validation.trend.family).count
+    assert any(f"{trend} for XIC above its average" in c.value for c in app.caption)
     assert [m.value for m in app.metric] == [canonical, "0"]
     assert any("raises the bar" in w.value for w in app.warning)
     assert not any("N with this session" in t.value for t in app.table)
@@ -262,8 +264,8 @@ def test_lab_page_counts_session_trials_apart_and_never_saves_them() -> None:
     assert not app.exception
     assert [m.value for m in app.metric] == [canonical, "3"]
     shown = next(t.value for t in app.table if "N with this session" in t.value)
-    assert (shown["Trials (N)"] == canonical).all()
-    assert (shown["N with this session"] == f"{int(canonical) + 3} (not persisted)").all()
+    assert (shown["Trials (N)"] == str(trend)).all()
+    assert (shown["N with this session"] == f"{trend + 3} (not persisted)").all()
     assert registry.PATH.read_bytes() == before
 
 

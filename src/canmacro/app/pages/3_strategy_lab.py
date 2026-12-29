@@ -3,6 +3,7 @@
 import streamlit as st
 
 from canmacro.app.components import builder, display, page, session
+from canmacro.validation import registry
 
 page.begin("Strategy Lab")
 found = page.saved_results()
@@ -13,7 +14,9 @@ assert isinstance(costs, dict)
 st.warning(display.SESSION_WARNING)
 registered, own = st.columns(2)
 counted = own.empty()  # filled last, so that it includes a test run just now
-registered.metric("Registered trials (N, governs reported results)", str(meta["trials"]))
+families = registry.read()["family"].value_counts()
+registered.metric("Registered trials, all strategies", str(int(families.sum())))
+registered.caption(display.families_note(families, config))
 build, example = st.tabs(["Build a strategy", "Registered example: XIC above its average"])
 with build:
     builder.show(config, costs, tested.strategy_periods)

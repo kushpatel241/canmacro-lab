@@ -346,7 +346,8 @@ class LabConfig(Strict):
 class LiveConfig(Strict):
     strategy: dict[str, object] | None  # validated by canmacro.live.signals
     panel: Literal["primary", "secondary"]
-    expected_days: int = Field(ge=20)
+    checkpoints: list[int] = Field(min_length=1)
+    min_active_days: int = Field(ge=1)
     min_tracking_days: int = Field(ge=2)
 
 

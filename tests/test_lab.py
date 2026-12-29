@@ -18,10 +18,11 @@ from canmacro.app.components import builder, charts, lab_view, session
 from canmacro.backtest import strategy as design
 from canmacro.backtest.portfolio import CASH, check_weights
 from canmacro.backtest.strategy import Signals, Strategy
-from canmacro.config import ROOT
+from canmacro.config import ROOT, load_config
 from canmacro.data import DataError
 from canmacro.features import study
 from canmacro.features.regimes import complete_month_ends
+from canmacro.live import expected, signals
 from canmacro.validation import (
     assessment,
     bootstrap,
@@ -339,7 +340,7 @@ def test_page_builds_tests_and_counts_a_strategy(
     assert all("Registered strategy: all three tests decide" in b for b in others)
     rules = [i.value for i in app.info if "Rule used below" in i.value]
     assert ["session" in rules[0], "registered strategy.**" in rules[1]] == [True, True]
-    assert any("borrowed from a different strategy family" in m.value for m in app.markdown)
+    assert any("borrowed from other strategies" in m.value for m in app.markdown)
     assert any("Read the two comparisons with XIC together" in m.value for m in app.markdown)
     assert any("looked better than it was" in i.value for i in app.info)
     rests = next(t.value for t in app.table if "Borrowed N" in t.value)
@@ -583,8 +584,56 @@ def test_monthly_page_says_what_it_uses_and_what_it_leaves_out(
     assert not any("same_close" in m.value and "Execution" in m.value for m in app.markdown[:20])
     tried = json.loads(app.session_state[session.TRIED][0])
     assert tried["basis"] == "monthly"
+    assert any("Maximum drawdown is understated here" in w.value for w in app.warning)
+    assert any("Max drawdown, daily data" in t.value.columns for t in app.table)
     with pytest.raises(ValueError, match="RSI needs daily prices"):
         _build(basis="monthly", trigger="rsi_above", setting=70)
+
+
+def test_monthly_drawdowns_carry_a_warning_and_the_daily_figure() -> None:
+    config, published = load_config(), expected.load()
+    rule, monthly = signals.chosen(config), market.load_monthly()
+    ours = rule.model_copy(update={"basis": "monthly"})
+    result = lab.run(ours, "secondary", config, monthly, 500)
+    daily = lab_view.daily_drawdowns(result, ours, published, rule)
+    assert daily.notna().all()
+    assert (daily < result.metrics["max_drawdown"]).all()  # daily data never looks milder
+    rows = result.metrics.assign(daily=daily)
+    rows = rows[(rows["sample"] == "Whole period") & (rows["costs"] == "net")]
+    equal = rows[rows["portfolio"] == "Equal-weight sectors"].iloc[0]
+    shown = (round(equal["max_drawdown"]), round(equal["daily"]))
+    assert "shows {}% where daily data shows {}%".format(*shown) in lab_view.DRAWDOWN_WARNING
+    assert f"{shown[0] - shown[1]} points too mild" in lab_view.DRAWDOWN_WARNING
+    references = pd.read_csv(ROOT / "data" / "results" / "references.csv")
+    for column, value in (("panel", "secondary"), ("costs", "net"), ("timing", "next_close")):
+        references = references[references[column] == value]
+    kept = references.set_index("portfolio")["max_drawdown"]
+    for name in ("XIC buy and hold", "Equal-weight sectors"):
+        assert rows.set_index("portfolio").loc[name, "daily"] == pytest.approx(kept[name], abs=0.01)
+
+    table = lab_view.monthly_measures(result.metrics, daily)
+    columns = list(table.columns)
+    marked = next(i for i, c in enumerate(columns) if "understated" in c)
+    assert columns[marked + 1] == "Max drawdown, daily data"
+    known = lab_view.worst_falls(result, daily)
+    assert set(known) == {"XIC", "Strategy"}
+    figure = charts.drawdown(result.paths, lab_view.DRAWDOWN_ON_CHART, known)
+    assert lab_view.DRAWDOWN_ON_CHART in figure.layout.title.text
+    assert len(figure.layout.shapes) == 2
+    assert figure.layout.yaxis.range[0] < min(known.values())
+
+    # Another rule has no daily figure, and other costs or periods match nothing they change.
+    other = ours.model_copy(update={"hold_months": 3})
+    found = lab_view.daily_drawdowns(result, other, published, rule)
+    assert set(lab_view.worst_falls(result, found)) == {"XIC"}
+    assert "not published" in set(
+        lab_view.monthly_measures(result.metrics, found)[columns[marked + 1]]
+    )
+    dearer = ours.model_copy(update={"transaction_cost_bps": 25.0})
+    found = lab_view.daily_drawdowns(result, dearer, published, rule)
+    assert found[result.metrics["costs"] == "net"].isna().all()
+    moved = replace(result, test=pd.Series({**result.test.to_dict(), "split": "2018-01-02"}))
+    assert lab_view.daily_drawdowns(moved, ours, published, rule).isna().all()
 
 
 def test_deflated_sharpe_decides_for_registered_strategies_only() -> None:
@@ -620,6 +669,7 @@ def test_script_registers_every_attempt_before_judging_any(
     ledger, report = tmp_path / "trials.parquet", tmp_path / "lab.md"
     ledger.write_bytes(registry.PATH.read_bytes())
     committed = registry.read()
+    wanted = registry.family(CONFIG.validation.lab.family, ledger).count + 40
     monkeypatch.setattr(registry, "PATH", ledger)
     monkeypatch.setattr(register_strategies, "REPORT", report)
     monkeypatch.setattr(register_strategies, "fetch", lambda: data)
@@ -632,17 +682,17 @@ def test_script_registers_every_attempt_before_judging_any(
     source.write_text(json.dumps([s.model_dump() for s in tried]), encoding="utf-8")
     assert register_strategies.main([str(source)]) == 0
     family = registry.family(CONFIG.validation.lab.family, ledger)
-    assert family.count == 40
+    assert family.count == wanted
     registry.check_extends(committed, registry.read(ledger))
     text = report.read_text(encoding="utf-8")
-    assert text.count("Registered strategy: all three tests decide. N = 40") == 4
+    assert text.count(f"Registered strategy: all three tests decide. N = {wanted}") == 4
     assert text.count("## Registered") == 2
     # Both strategies are judged by the full count, not only by their own trials.
-    assert text.count("| 40 |") == 4
+    assert text.count(f"| {wanted} |") == 4
     assert "Not investment advice" in text
     # Running the same file again adds no trials and no second copy.
     assert register_strategies.main([str(source)]) == 0
-    assert registry.family(CONFIG.validation.lab.family, ledger).count == 40
+    assert registry.family(CONFIG.validation.lab.family, ledger).count == wanted
     assert report.read_text(encoding="utf-8").count("## Registered") == 2
     source.write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError, match="holds no strategies"):
