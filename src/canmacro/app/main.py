@@ -14,6 +14,9 @@ st.markdown(
     "- **Strategy lab** lets you build a sector strategy and test it honestly. It can say that a "
     "strategy fails or is not validated, never that it works.\n"
     "- **Live portfolio** follows one fixed rule on paper, with every signal committed on its "
-    "day.\n\nThe news page is not built yet."
+    "day.\n"
+    "- **News** tags today's Bank of Canada and Statistics Canada headlines against the same "
+    "macro drivers, and shows a once-a-day LLM summary. It is contextual only and feeds no "
+    "signal."
 )
 page.end()

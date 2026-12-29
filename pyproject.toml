@@ -24,6 +24,7 @@ dependencies = [
     "PyYAML",
     "python-dotenv",
     "pyarrow",
+    "anthropic",  # section 12: LLM context summaries, generated in the daily job only
 ]
 
 [tool.setuptools.packages.find]
@@ -52,5 +53,5 @@ mypy_path = "src"
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["plotly.*", "scipy.*", "statsmodels.*", "yfinance.*"]
+module = ["plotly.*", "scipy.*", "statsmodels.*", "yfinance.*", "feedparser.*", "openai.*"]
 ignore_missing_imports = true

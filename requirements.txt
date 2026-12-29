@@ -14,6 +14,8 @@ PyYAML==6.0.5
 python-dotenv==1.2.5
 # --- addition to the brief: pandas cannot read or write Parquet without an engine ---
 pyarrow==26.0.1  # streamlit 1.69 requires <27
+# --- section 12: LLM context summaries, generated in the daily job only ---
+anthropic==2.25.0
 # --- development (brief section 2) ---
 pytest==9.2.0
 pytest-cov==7.1.0

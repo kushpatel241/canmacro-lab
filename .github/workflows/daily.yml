@@ -24,6 +24,7 @@ jobs:
     env:
       TZ: America/Toronto  # "today" means the trading day
       EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -48,13 +49,19 @@ jobs:
       - name: Make the signal and extend the ledger
         if: steps.today.outputs.done != 'true'
         run: python scripts/generate_signal.py 2>&1 | tee -a daily.log
+      # News is contextual only (section 12) and never blocks the signal: a failure here is
+      # logged and the job still commits whatever the signal step produced.
+      - name: Fetch and tag today's news, generate the cached summary
+        if: steps.today.outputs.done != 'true'
+        continue-on-error: true
+        run: python scripts/generate_news.py 2>&1 | tee -a daily.log
       # Reached only if every step above succeeded, so no partial state is committed.
       - name: Commit
         if: steps.today.outputs.done != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add live data/vintages
+          git add live data/vintages data/news
           git diff --cached --quiet || git commit -m "Signal for $(date +%F)"
           git push
       - uses: actions/upload-artifact@v7

@@ -1,0 +1,73 @@
+# News + LLM context layer (section 12, Phase 8). Feeds are reviewed in providers.yaml before
+# any code fetches them; http.fetch refuses a host that is not listed there. Only the
+# headline, source, timestamp and URL are stored -- never article bodies.
+#
+# Business-news feeds are deliberately not added yet. Their terms of use could not be
+# confirmed (see DATA_TERMS.md), and the standing rule is to review terms BEFORE collecting.
+feeds:
+  - id: boc_press_releases
+    name: Bank of Canada press releases
+    provider: boc
+    url: https://www.bankofcanada.ca/content_type/press-releases/feed/
+  - id: statcan_the_daily
+    name: "Statistics Canada: The Daily"
+    provider: statcan
+    url: https://www150.statcan.gc.ca/n1/rss/dai-quo/0-eng.atom
+max_headlines_per_feed: 40
+# Keyword-and-regex mapping of headlines to the drivers already used by the regime and event
+# system, and from there to the sectors in sectors.yaml. Case-insensitive substring match.
+# Deterministic -- no ML. Every tag records the keyword that matched, so it is auditable.
+drivers:
+  rates:
+    keywords: [policy rate, interest rate, overnight rate, bank rate, rate hike, rate cut, monetary policy]
+    sectors: [financials, utilities]
+  inflation:
+    keywords: [inflation, consumer price index, "cpi", cost of living]
+    sectors: [financials, materials]
+  oil:
+    keywords: [oil, crude, wti, opec, pipeline, natural gas]
+    sectors: [energy]
+  cad:
+    keywords: [canadian dollar, loonie, "usd/cad", exchange rate]
+    sectors: [energy, materials]
+  housing:
+    keywords: [housing, mortgage, home sales, real estate]
+    sectors: [financials]
+  credit:
+    keywords: [credit spread, default, bond spread, corporate bond, credit rating]
+    sectors: [financials]
+  china_demand:
+    keywords: [china, chinese demand, chinese economy, beijing]
+    sectors: [materials, energy]
+llm:
+  provider: anthropic
+  model: claude-haiku-5-5
+  max_output_tokens: 400
+  max_input_headlines: 40
+  # A reject-and-retry-once blocklist. Case-insensitive substring match. On a second hit the
+  # daily job falls back to a template summary with no model call.
+  blocklist:
+    - will rise
+    - will fall
+    - will climb
+    - will drop
+    - should buy
+    - should sell
+    - should rise
+    - should fall
+    - buy signal
+    - sell signal
+    - "expect "
+    - "expects "
+    - "expected to"
+    - forecast
+    - predict
+    - recommend
+    - outlook is bullish
+    - outlook is bearish
+    - is likely to
+    - is going to
+    - will likely
+    - poised to
+    - set to rise
+    - set to fall

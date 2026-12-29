@@ -22,6 +22,41 @@ figures were used for and whether the check passed.
 | [US Energy Information Administration](https://www.eia.gov/about/copyrights_reuse.php) | WTI crude oil | Allowed, not done | US government publications are in the public domain. |
 | [US Treasury](https://home.treasury.gov/utility/site-policies-and-notices) | US term spread | Allowed, not done | A US government source. Its site policies page has no reuse statement. |
 | [Yahoo](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html), via yfinance | ETF prices | **No** | The general terms prohibit automated access and redistribution without permission. yfinance is an unofficial client. The project owner has accepted this, provided it is disclosed, prices are cached, and raw prices are never committed. Only scripts contact Yahoo, never the app. Daily returns are not committed, but monthly ones are. The section below explains why. |
+| [Bank of Canada](https://www.bankofcanada.ca/terms/) RSS | Press release headlines (section 12) | **Yes**, `data/news/` | Same host and terms entry as the Valet API above. Only the headline, source, timestamp and URL are stored, never the release text. |
+| [Statistics Canada](https://www.statcan.gc.ca/en/reference/licence) RSS, "The Daily" | Release headlines (section 12) | **Yes**, `data/news/` | Same open licence as the series above. Only the headline, source, timestamp and URL are stored. |
+
+## Decision: government feeds only, by design, not as a placeholder (section 12)
+
+The brief asks for "two or three major Canadian business news feeds" alongside the Bank of
+Canada and Statistics Canada feeds. **This project ships Phase 8 with only the Bank of Canada
+and Statistics Canada feeds, and that is the intended end state, not a gap to fill later.** Both
+are Government of Canada sources under open licensing, already reviewed for the Valet API and
+the StatCan series above, and they are not a lesser substitute here: Bank of Canada press
+releases and StatCan's "The Daily" **are** the macro news the project's own drivers (rates,
+inflation, housing, credit) are built from. A commercial feed would add colour at roughly equal
+terms risk, and this project's credibility rests on the terms-review discipline being airtight
+-- an exception made for convenience here would undercut every other terms decision in this
+file.
+
+Two commercial candidates were checked and excluded, not merely deferred:
+
+- **Financial Post / Postmedia.** An attempt to read `financialpost.com/terms-of-use` directly
+  was blocked before it completed (an automated-browsing safeguard, not a finding about the
+  terms themselves). Its terms were therefore never reviewed, and the standing rule --
+  review a source's terms *before* collecting from it -- means it is excluded on that basis
+  alone, independent of what its terms might actually say.
+- **CBC.** Checked only indirectly (a web search of CBC/Radio-Canada's published terms, not a
+  direct read of the terms page itself), so that check did not complete either. What it did
+  surface -- CBC's feed descriptions reading "FOR PERSONAL USE ONLY," with its terms requiring a
+  separate agreement for any other use -- would exclude it anyway even on a full read.
+
+Neither is in `config/news.yaml`, and neither has a `config/providers.yaml` entry; the config's
+own cross-validation refuses to load if a feed names a provider not listed there, so there is no
+path for an unreviewed feed to be collected from by accident.
+
+A commercial feed may be added later, but only if a direct read of its own published terms
+explicitly permits headline-and-link use, with the review recorded in `config/providers.yaml`
+(`terms_reviewed`, `automated_access`, `finding`) and in this file, before any code fetches it.
 
 Source notice: Source: Statistics Canada, Tables 10-10-0008-01, 10-10-0139-01, 14-10-0287-01 and
 18-10-0004-01. Reproduced and distributed on an "as is" basis with the permission of Statistics

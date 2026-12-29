@@ -513,7 +513,7 @@ def test_workflow_commits_only_after_every_step_has_succeeded() -> None:
     )
     assert refresh < make < commit
     assert "always" not in str(steps[commit]["if"])
-    assert "git add live data/vintages\n" in runs[commit]
+    assert "git add live data/vintages data/news\n" in runs[commit]
 
 
 # --- The page ---

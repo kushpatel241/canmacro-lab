@@ -71,7 +71,11 @@ pip install -r requirements.txt
 pip install --no-deps -e .
 ```
 
-Copy `.env.example` to `.env` and add a free [EIA API key](https://www.eia.gov/opendata/register.php). Then run the checks:
+Copy `.env.example` to `.env` and add a free [EIA API key](https://www.eia.gov/opendata/register.php). The
+daily news summary (section 12) needs an Anthropic API key too: create one at
+[console.anthropic.com](https://console.anthropic.com) and set `ANTHROPIC_API_KEY` in `.env`
+locally, or as the `ANTHROPIC_API_KEY` repository secret for the GitHub Actions job. Then run
+the checks:
 
 ```
 ruff check .
@@ -106,6 +110,7 @@ streamlit run src/canmacro/app/main.py      # open the app, which reads the save
 | `config/providers.yaml` | Review of each source's terms; unreviewed sources are refused |
 | `config/announcements.yaml` | Bank of Canada rate announcement dates |
 | `config/cycles.yaml` | Canadian recession dates |
+| `config/news.yaml` | News feeds, keyword-to-driver tagging, and the LLM summary's guardrails |
 
 Publication lags count from the end of the reference period: CPI 30 days, unemployment 15,
 GZ spread and excess bond premium 20, WTI 8, other market prices 0. WTI is
@@ -602,3 +607,40 @@ exists, and a test checks that neither the rule nor any prediction has changed s
 
 What this cannot prove: that nobody ran the rule privately before the launch. The rule's own backtest is public
 in the registry for that reason.
+
+## News + LLM context layer
+
+A News page reads Bank of Canada press releases and Statistics Canada's "The Daily" by RSS
+(`feedparser`), tags each headline against the macro drivers already used by the regime and
+event system with a deterministic keyword match (no ML -- the matched keyword is shown, so the
+mapping is auditable), and once a day generates a short LLM summary of which drivers today's
+headlines relate to. Only the headline, source, timestamp and URL are stored -- never article
+text. Both feeds are reviewed in `config/providers.yaml`. **No commercial news feed is included,
+by design.** Bank of Canada press releases and StatCan's "The Daily" are the macro news the
+project's own drivers are built from, both already carry an open-licence terms review, and a
+commercial feed would add colour at roughly equal terms risk. Two candidates (Financial Post,
+CBC) were checked and excluded -- see `DATA_TERMS.md` for why, and for what a future addition
+would need.
+
+**News is contextual only. It feeds no trading signal.** Every backtest and the live record use
+macro and price data exclusively. A news-driven signal would need its own separate
+point-in-time backtest, which this project does not attempt.
+
+**Guardrails.** The system prompt instructs the model to say only which macro drivers today's
+headlines relate to and to restate the historical sector relationships already computed
+elsewhere on the site -- never to forecast, predict, recommend, or use directional language
+("will rise", "should buy", "expect", ...). A post-process blocklist check (`config/news.yaml`)
+rejects any output that slips through, retries once, and falls back to a plain template with no
+further model call if the second attempt also fails. `tests/test_news.py` proves the blocklist
+catches a forecast-style response.
+
+**Generated once a day, in the job only.** `scripts/generate_news.py` runs in the daily GitHub
+Actions workflow, right after the trading signal, and commits `data/news/<date>.json` plus
+`data/news/latest.json`. It is capped at 40 headlines a feed, 40 headlines into the model, and
+`config/news.yaml`'s `max_output_tokens` (400) a call, with exponential backoff and jitter (max
+5 attempts) and structured logging of every call (A9). The Streamlit app only ever reads the
+committed file -- it makes no network or LLM call of its own (A1).
+
+The provider is configurable (`config/news.yaml`'s `llm.provider`): Anthropic by default, or
+OpenAI. Set `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY`) the same way as `EIA_API_KEY` -- in `.env`
+locally, as a repository secret for the GitHub Actions job.

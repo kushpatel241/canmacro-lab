@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+<title>Press Releases - Bank of Canada</title>
+<item>
+<title>Bank of Canada raises the policy rate by 25 basis points</title>
+<link>https://www.bankofcanada.ca/2026/12/sample-release-one/</link>
+<pubDate>Wed, 09 Dec 2026 09:47:11 GMT</pubDate>
+</item>
+<item>
+<title>Bank of Canada announces finalists for the Governor's Challenge</title>
+<link>https://www.bankofcanada.ca/2026/12/sample-release-two/</link>
+<pubDate>Tue, 01 Dec 2026 10:00:54 GMT</pubDate>
+</item>
+<item>
+<title>A headline with no link should be dropped</title>
+</item>
+</channel>
+</rss>

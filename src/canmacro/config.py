@@ -360,6 +360,33 @@ class LiveConfig(Strict):
     min_tracking_days: int = Field(ge=2)
 
 
+class NewsFeed(Strict):
+    id: str
+    name: str
+    provider: str
+    url: str
+
+
+class NewsDriver(Strict):
+    keywords: list[str] = Field(min_length=1)
+    sectors: list[str] = Field(min_length=1)
+
+
+class NewsLLM(Strict):
+    provider: Literal["anthropic", "openai"]
+    model: str
+    max_output_tokens: int = Field(gt=0)
+    max_input_headlines: int = Field(gt=0)
+    blocklist: list[str] = Field(min_length=1)
+
+
+class NewsConfig(Strict):
+    feeds: list[NewsFeed] = Field(min_length=1)
+    max_headlines_per_feed: int = Field(gt=0)
+    drivers: dict[str, NewsDriver]
+    llm: NewsLLM
+
+
 class ValidationConfig(Strict):
     min_train_months: int = Field(ge=60)
     test_months: int = Field(ge=1)
@@ -388,6 +415,7 @@ class Config(Strict):
     actions: CorporateActions
     corrections: CorrectionConfig
     cycles: CycleConfig
+    news: NewsConfig
 
     @model_validator(mode="after")
     def _series_references_exist(self) -> Self:
@@ -402,9 +430,15 @@ class Config(Strict):
         used |= {e.rule.series for e in self.events.events} - set(self.events.derived)
         if missing := used - known:
             raise ValueError(f"config refers to unknown series: {sorted(missing)}")
-        sources = {s.provider for s in self.series.series.values()} | {self.sectors.price_provider}
+        sources: set[str] = {s.provider for s in self.series.series.values()}
+        sources |= {self.sectors.price_provider, *(f.provider for f in self.news.feeds)}
         if unlisted := sources - set(self.providers.providers):
             raise ValueError(f"providers.yaml has no terms entry for: {sorted(unlisted)}")
+        unknown_sectors = {s for d in self.news.drivers.values() for s in d.sectors} - set(
+            self.sectors.sectors
+        )
+        if unknown_sectors:
+            raise ValueError(f"news.yaml drivers name unknown sectors: {sorted(unknown_sectors)}")
         return self
 
 
