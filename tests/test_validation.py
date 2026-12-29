@@ -518,7 +518,8 @@ def _periods(crisis_share: float, chosen_after: float) -> pd.DataFrame:
         ("benchmark", 1, 0.3, 0.5, 0.6, 1),
     ]
     names = ["series", "members", "in_sample", "in_sample_calm", "out_of_sample", "rose"]
-    return pd.DataFrame([shared | dict(zip(names, f, strict=True)) for f in figures])
+    rows = pd.DataFrame([shared | dict(zip(names, f, strict=True)) for f in figures])
+    return rows.assign(lead_low=-0.1, lead_high=0.4)
 
 
 def test_period_note_separates_the_calendar_from_the_choice() -> None:
@@ -532,6 +533,29 @@ def test_period_note_separates_the_calendar_from_the_choice() -> None:
     # With no rise, or no crisis in training, there is no gap for the crisis to explain.
     assert "2008 and 2009" not in display.periods_note(_periods(20, 0.6), "primary")
     assert "2008 and 2009" not in display.periods_note(_periods(0, 0.8), "primary")
+
+
+def test_selection_note_says_the_lead_shrank_and_never_that_choosing_did_worse() -> None:
+    both = pd.concat([_periods(20, 0.8), _periods(0, 0.65).assign(panel="secondary")])
+    text = display.selection_note(both)
+    assert "a lead of 0.30 beforehand, 0.20 afterwards (-0.10 to +0.40, not dist" in text
+    assert "a lead of 0.30 beforehand, 0.05 afterwards" in text
+    assert "The pick did not do worse than an average setting" in text
+    clear = display.selection_note(both.assign(lead_low=0.1))
+    assert "not distinguishable" not in clear
+
+
+def test_lead_interval_covers_the_truth_and_repeats() -> None:
+    rng = np.random.default_rng(3)
+    shared = rng.normal(0, 0.01, 4000)
+    others = shared[:, None] + rng.normal(0, 0.004, (4000, 5))
+    chosen = shared + rng.normal(0.0012, 0.004, 4000)
+    first, again = (bootstrap.lead_over_average(chosen, others, 252, 1000, 42) for _ in "ab")
+    assert first == again
+    truth = 0.0012 / np.hypot(0.01, 0.004) * np.sqrt(252)
+    assert first.low < truth < first.high
+    level = bootstrap.lead_over_average(others[:, 0], others, 252, 1000, 42)
+    assert level.low < 0 < level.high
 
 
 def _test_row(**changes: float) -> pd.Series:

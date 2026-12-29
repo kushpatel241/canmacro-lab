@@ -61,6 +61,35 @@ def probability(
     return float(stats.norm.cdf((sharpe - threshold) * np.sqrt(observations - 1) / np.sqrt(spread)))
 
 
+def _apply(excess: pd.Series, variance: float, trials: int) -> Deflated:
+    """`variance` is of daily Sharpe ratios across the trials."""
+    scale = np.sqrt(TRADING_DAYS)
+    values = excess.to_numpy(dtype=np.float64)
+    sharpe = float(values.mean() / values.std(ddof=1))
+    threshold = expected_maximum(variance, trials)
+    skew, kurtosis = float(stats.skew(values)), float(stats.kurtosis(values, fisher=False))
+    return Deflated(
+        probability(sharpe, threshold, len(values), skew, kurtosis),
+        float(sharpe * scale),
+        float(threshold * scale),
+        trials,
+        len(values),
+        skew,
+        kurtosis,
+    )
+
+
+def deflate_borrowed(excess: pd.Series, spread: float, trials: int) -> Deflated | None:
+    """A diagnostic for a strategy whose trial count comes from other strategies.
+
+    `spread` is the standard deviation of annualized Sharpe ratios across those trials. None if
+    the returns never vary, as when a strategy only ever holds the benchmark.
+    """
+    if excess.std(ddof=1) <= 1e-12:
+        return None
+    return _apply(excess, spread**2 / TRADING_DAYS, trials)
+
+
 def deflate(excess: pd.Series, family: Family, panel: str, against: Against) -> Deflated:
     """Deflate the best strategy on a panel by every trial its family ever registered.
 
@@ -69,18 +98,5 @@ def deflate(excess: pd.Series, family: Family, panel: str, against: Against) -> 
     N counts the whole family, on both panels and in both execution modes. The variance is taken
     across the trials on this panel, because the panels cover different market conditions.
     """
-    scale = np.sqrt(TRADING_DAYS)
-    values = excess.to_numpy(dtype=np.float64)
-    sharpe = float(values.mean() / values.std(ddof=1))
     variance = float(family.sharpes(panel, against).var(ddof=1)) / TRADING_DAYS
-    threshold = expected_maximum(variance, family.count)
-    skew, kurtosis = float(stats.skew(values)), float(stats.kurtosis(values, fisher=False))
-    return Deflated(
-        probability(sharpe, threshold, len(values), skew, kurtosis),
-        float(sharpe * scale),
-        float(threshold * scale),
-        family.count,
-        len(values),
-        skew,
-        kurtosis,
-    )
+    return _apply(excess, variance, family.count)

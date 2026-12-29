@@ -16,3 +16,14 @@ trend:
   # Hold the benchmark when its total-return price is above its average over this many trading
   # days, otherwise hold cash. Every value is a trial.
   lookback_days: {first: 10, last: 300, step: 10}
+
+# Strategies built in the app (PREREGISTRATION.md, section 8).
+lab:
+  family: strategy_lab
+  # Every strategy is run with all of these, and each one is a trial. PBO compares them.
+  hold_months: [1, 2, 3, 6, 12]
+  average_days: [50, 200]
+  rsi_days: 14
+  rsi_high: 70
+  rsi_low: 30
+  interactive_resamples: 1000  # the app's default; registered results use `resamples`

@@ -553,6 +553,42 @@ def periods_note(found: pd.DataFrame, panel: str) -> str:
     return text
 
 
+SELECTION_TITLE = "Picking the best past setting looked better than it was"
+
+
+def selection_note(found: pd.DataFrame) -> str:
+    """The lead of the yearly choice over a typical fixed lookback, before and after choosing."""
+    rows = found[found["timing"] == "next_close"]
+    said = []
+    for panel in assessment.PANELS:
+        mine = rows[rows["panel"] == panel]
+        chosen, fixed = (mine[mine["series"] == s].iloc[0] for s in ("chosen", "fixed"))
+        before = chosen["in_sample"] - fixed["in_sample"]
+        after = chosen["out_of_sample"] - fixed["out_of_sample"]
+        low, high = chosen["lead_low"], chosen["lead_high"]
+        clear = "" if low > 0 or high < 0 else ", not distinguishable from zero in this sample"
+        said.append(
+            f"- **{panel.capitalize()} panel:** a lead of {before:.2f} beforehand, {after:.2f} "
+            f"afterwards ({low:+.2f} to {high:+.2f}{clear})."
+        )
+    return (
+        f"**{SELECTION_TITLE}.** Each year the example rule switched to whichever moving average "
+        "had worked best so far. In the years used to choose, the pick was well ahead of an "
+        "average setting left alone. In the years that followed, that lead shrank:\n\n"
+        + "\n".join(said)
+        + "\n\nThe pick did not do worse than an average setting. But a good past result, picked "
+        "from many, overstated what came next. Leads are in Sharpe ratio, with 95% intervals."
+    )
+
+
+RISK_NOTE = (
+    "**Read the two comparisons with XIC together.** The Deflated Sharpe against the benchmark "
+    "looks at return only, so it gives no credit for taking less risk. The bootstrap test compares "
+    "Sharpe ratios, so it does. A rule that is sometimes in cash cannot be judged fairly on either "
+    "one alone."
+)
+
+
 def sample_metrics(measured: pd.DataFrame, panel: str) -> pd.DataFrame:
     """Every metric for one panel in the governing mode, gross and net."""
     mine = measured[(measured["panel"] == panel) & (measured["timing"] == "next_close")]

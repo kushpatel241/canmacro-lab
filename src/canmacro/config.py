@@ -332,6 +332,16 @@ class TrendFamily(Strict):
     lookback_days: Lookbacks
 
 
+class LabConfig(Strict):
+    family: str
+    hold_months: list[int] = Field(min_length=2)
+    average_days: list[int]
+    rsi_days: int = Field(ge=2)
+    rsi_high: int = Field(gt=50, lt=100)
+    rsi_low: int = Field(gt=0, lt=50)
+    interactive_resamples: int = Field(ge=500)
+
+
 class ValidationConfig(Strict):
     min_train_months: int = Field(ge=60)
     test_months: int = Field(ge=1)
@@ -342,6 +352,7 @@ class ValidationConfig(Strict):
     min_deflated_sharpe: float = Field(gt=0, lt=1)
     max_p_value: float = Field(gt=0, lt=1)
     trend: TrendFamily
+    lab: LabConfig
 
 
 class Config(Strict):

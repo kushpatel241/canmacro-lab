@@ -248,7 +248,7 @@ def _metrics(run: Run) -> list[dict[str, object]]:
     return rows
 
 
-def _periods(run: Run) -> list[dict[str, object]]:
+def _periods(run: Run, config: Config) -> list[dict[str, object]]:
     """Separates what choosing a lookback did from what the calendar did. Before costs.
 
     Rules that are never re-chosen cannot be overfitted by the choice, so any change they show
@@ -270,6 +270,14 @@ def _periods(run: Run) -> list[dict[str, object]]:
         "fixed": [([n] * len(folds), series[n].loc[tested]) for n in run.walk.variants],
         "benchmark": [(["benchmark"] * len(folds), market.loc[tested])],
     }
+    chosen, fixed = lines["chosen"][0][1], pd.DataFrame({n: x for (n, *_), x in lines["fixed"]})
+    lead = bootstrap.lead_over_average(
+        chosen.to_numpy(dtype=np.float64),
+        fixed.to_numpy(dtype=np.float64),
+        metrics.TRADING_DAYS,
+        config.validation.resamples,
+        config.costs.random_seed,
+    )
     lengths = [(len(w), len(outside_crisis(w))) for w in (market.loc[: f.decided] for f in folds)]
     rows = []
     for name, members in lines.items():
@@ -288,6 +296,8 @@ def _periods(run: Run) -> list[dict[str, object]]:
                 "in_sample_calm": float(np.mean(calm)),
                 "out_of_sample": float(np.mean(after)),
                 "rose": int(np.sum(np.array(after) > np.array(before))),
+                "lead_low": lead.low if name == "chosen" else float("nan"),
+                "lead_high": lead.high if name == "chosen" else float("nan"),
                 "crisis_share": 100 * float(np.mean([1 - kept / n for n, kept in lengths])),
                 "windows": len(folds),
                 "training_from": f"{market.index[0]:%Y-%m-%d}",
@@ -400,7 +410,7 @@ def trend_family(
         pd.DataFrame(row for run in runs for row in _folds(run)),
         pd.DataFrame(row for run in runs for row in _variants(run)),
         measured,
-        pd.DataFrame(row for run in runs for row in _periods(run)),
+        pd.DataFrame(row for run in runs for row in _periods(run, config)),
         {
             "family": name,
             "data_as_of": as_of,

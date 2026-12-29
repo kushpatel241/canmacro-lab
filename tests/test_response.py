@@ -257,7 +257,7 @@ def test_lab_page_counts_session_trials_apart_and_never_saves_them() -> None:
     assert any("raises the bar" in w.value for w in app.warning)
     assert not any("N with this session" in t.value for t in app.table)
 
-    app.session_state[session.KEY] = {"a", "b", "c"}
+    app.session_state[session.KEY] = {k: {"panel": "primary"} for k in "abc"}
     app.run()
     assert not app.exception
     assert [m.value for m in app.metric] == [canonical, "3"]

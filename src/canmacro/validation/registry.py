@@ -131,6 +131,11 @@ def record(trials: Sequence[Trial], path: Path = PATH) -> int:
     return len(fresh)
 
 
+def everything(path: Path = PATH) -> Family:
+    """Every trial of every family, for strategies with no trials of their own on record."""
+    return Family("all registered trials", read(path))
+
+
 def family(name: str, path: Path = PATH) -> Family:
     rows = read(path)
     return Family(name, rows[rows["family"] == name].reset_index(drop=True))

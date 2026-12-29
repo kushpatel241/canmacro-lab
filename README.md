@@ -6,7 +6,7 @@ conditions, and does that relationship survive honest testing?
 > **Not investment advice.** This is a research project. It covers sector ETFs only and
 > recommends nothing.
 
-**Status: Phase 5 of 8 (honest testing) is complete.** The data checks are in
+**Status: Phase 6 of 8 (Strategy Lab), awaiting confirmation.** The data checks are in
 [data/verification.md](data/verification.md), the regime and event results in
 [data/regimes_and_events.md](data/regimes_and_events.md), the two reference portfolios in
 [data/reference_portfolios.md](data/reference_portfolios.md), and the first strategy test in
@@ -31,6 +31,23 @@ more sensitive, and it does not reject "no sector's excess return depends on the
 0.68, or 0.53 with next-day execution). It would usually find effects of about 0.5% a month (7% a
 year) if they were spread across sectors. An effect confined to a volatile sector, such as energy,
 would have to be larger.
+
+## Finding: the best past setting looked better than it was
+
+The example strategy holds XIC when its price is above a moving average, and otherwise holds cash.
+Each year it switches to whichever of 30 average lengths has worked best so far. In the years used to
+choose, that pick was well ahead of an average setting left alone. In the years that followed, the
+lead shrank:
+
+| Panel | Lead in the years used to choose | Lead in the years after | 95% interval, years after |
+|---|---|---|---|
+| Primary | 0.28 | 0.17 | -0.03 to +0.36 |
+| Secondary | 0.35 | 0.08 | -0.17 to +0.33 |
+
+Leads are in Sharpe ratio, before costs. Neither later lead is distinguishable from zero in this
+sample. **The pick did not do worse than an average setting.** The lesson is that a good past result,
+picked from many, overstated what came next. Part of that is automatic, since the best of 30 always
+looks better than the average of 30.
 
 ## What this project does not claim
 
@@ -301,6 +318,10 @@ shown as failing.
   the one before, and fails if a row was changed or removed.
 - **Bootstrap.** 10,000 resamples of whole blocks of days, keeping the strategy and XIC together.
 
+**Read the two comparisons with XIC together.** The Deflated Sharpe against XIC looks at return only,
+so it gives no credit for taking less risk. The bootstrap compares Sharpe ratios, so it does. A rule
+that is sometimes in cash cannot be judged fairly on either one alone.
+
 **First result.** XIC held only when above its moving average, with 30 lookbacks on two panels in
 two execution modes: 120 trials. The rule and the pass marks were committed before it was run.
 
@@ -392,10 +413,46 @@ These figures cover revisions since August 2022 only, so they understate the tot
 From 2026-12-28, each new version is saved unmodified in `data/vintages/ebp/`. The live
 portfolio must use only the version available on the signal date.
 
+## Strategy Lab
+
+The Strategy Lab page tests a strategy you build:
+
+- **Trigger:** a regime, an event, price above or below its 50 or 200-day average, RSI(14) above 70 or
+  below 30, or 12-1 month momentum rank.
+- **Response:** long, short or cash for each sector, or your own weights. Total exposure above 100% is
+  refused, not scaled down.
+- **While the trigger is off:** cash, XIC, or the same sectors held long.
+- **Also:** a holding period and a transaction cost from 0 to 50 basis points.
+
+Signals are read at the last close of each month and traded at the next day's close.
+
+**The page can only answer "fails" or "not validated", never "passes".** A new strategy has no
+registered trials of its own, so its Deflated Sharpe borrows the count of the trials on record. That
+makes it a diagnostic, not a verdict. The page shows the borrowed count and the session's count
+separately. The visitor has also seen the whole history, so no part of it is a true test.
+
+To get a verdict, download the session's file from the page and run:
+
+```
+python scripts/register_strategies.py strategies.json
+```
+
+The file holds every strategy tried in the session, not only the best one. The script registers all of
+them, then judges each one and writes `data/lab_strategies.md`. The rules were fixed in
+[PREREGISTRATION.md](PREREGISTRATION.md), section 8, before any such strategy was run.
+
+Trials from other sessions, or from before a page reload, are not in the file. The app cannot detect
+that gap, so a count can still be too low.
+
 ## Deployment limitations
 
-Streamlit Community Cloud discards files when the app restarts. If the app saved its own trials, the
-count would silently fall back and inflate the Deflated Sharpe Ratio. So:
+**Prices.** Raw prices are not in this repository, so the app downloads them from Yahoo after a cold
+start. This happens in the background and never while a page is being drawn. If it fails, the page says
+so and still shows the saved results.
+
+**Trial counts.** Streamlit Community Cloud discards files when the app restarts. If
+the app saved its own trials, the count would silently fall back and inflate the Deflated Sharpe
+Ratio. So:
 
 - `data/trials.parquet` in this repository is the only source of N for any reported result. Scripts
   add to it, and the change is committed.

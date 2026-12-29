@@ -1,0 +1,424 @@
+"""Strategies built in the app. Every price here is invented."""
+
+import json
+from itertools import pairwise, product
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import register_strategies
+from streamlit.testing.v1 import AppTest
+from synthetic import CONFIG
+
+from canmacro.app.components import charts, lab_view, market, session
+from canmacro.backtest import strategy as design
+from canmacro.backtest.portfolio import CASH, check_weights
+from canmacro.backtest.strategy import Signals, Strategy
+from canmacro.config import ROOT
+from canmacro.data import DataError
+from canmacro.features import study
+from canmacro.features.regimes import complete_month_ends
+from canmacro.validation import bootstrap, deflated_sharpe, lab, metrics, registry
+
+PAGE = ROOT / "src" / "canmacro" / "app" / "pages" / "3_strategy_lab.py"
+BANKS, OIL, MINES, POWER = "XFN.TO", "XEG.TO", "XMA.TO", "XUT.TO"
+THREE = (BANKS, OIL, MINES)
+RSI_DAYS = CONFIG.validation.lab.rsi_days
+REGIMES = [r.id for r in CONFIG.regimes.regimes]
+
+
+@pytest.fixture(scope="module")
+def data() -> market.Market:
+    days = pd.bdate_range("2001-02-22", "2020-11-30")
+    rng, tickers = np.random.default_rng(5), CONFIG.sectors.tickers(optional=False)
+    moves = rng.normal(0.0003, 0.01, (len(days), len(tickers)))
+    prices = pd.DataFrame(20 * np.exp(moves.cumsum(axis=0)), index=days, columns=tickers)
+    ends = complete_month_ends(days)
+    regimes = pd.Series([REGIMES[(i // 5) % 4] for i in range(len(ends))], index=ends)
+    events = pd.DataFrame({"id": "boc_cut", "date": pd.to_datetime(["2008-03-12", "2013-07-31"])})
+    rate = pd.Series(2.0, index=days)
+    return market.Market(Signals(prices, regimes, events), rate, "2020-11-30", "invented")
+
+
+def _build(stances: str = "long short cash", **changes: object) -> Strategy:
+    rest: dict[str, object] = {
+        "trigger": "regime",
+        "setting": REGIMES[0],
+        "otherwise": "benchmark",
+        "hold_months": 1,
+        "transaction_cost_bps": 10.0,
+    }
+    held = dict(zip(THREE, stances.split(), strict=True))
+    return Strategy.from_stances(held, **{**rest, **changes})  # type: ignore[arg-type]
+
+
+def _targets(strategy: Strategy, data: market.Market, hold: int = 1) -> pd.DataFrame:
+    on = design.triggered(strategy, data.signals, RSI_DAYS)
+    days = pd.DatetimeIndex(data.signals.prices.loc["2005-12-28":].index)
+    return design.targets(strategy, on, hold, days, "XIC.TO")
+
+
+def test_rsi_matches_a_published_worked_example() -> None:
+    # Wilder's 14-day method, on the widely reprinted StockCharts price list.
+    closes = [44.3389, 44.0902, 44.1497, 43.6124, 44.3278, 44.8264, 45.0955, 45.4245, 45.8433]
+    closes += [46.0826, 45.8931, 46.0328, 45.6140, 46.2820, 46.2820, 46.0028, 46.0328]
+    price = pd.Series(closes, index=pd.bdate_range("2010-01-04", periods=len(closes)))
+    found = design.rsi(price, 14)
+    assert found.to_numpy() == pytest.approx([70.53, 66.32, 66.55], abs=0.01)
+    assert design.rsi(price.iloc[:14], 14).empty
+    assert (design.rsi(price * 0 + 5, 14) == 50).all()
+
+
+@pytest.mark.parametrize(
+    ("trigger", "setting"),
+    [
+        ("above_average", 50),
+        ("below_average", 200),
+        ("rsi_above", 70),
+        ("rsi_below", 30),
+        ("momentum_rank", 1),
+    ],
+)
+def test_later_prices_never_change_an_earlier_signal(
+    data: market.Market, trigger: str, setting: int
+) -> None:
+    strategy, cut = _build(trigger=trigger, setting=setting), pd.Timestamp("2015-06-30")
+    altered = data.signals.prices.copy()
+    altered.loc[altered.index > cut] *= np.linspace(3, 0.2, int((altered.index > cut).sum()))[
+        :, None
+    ]
+    changed = Signals(altered, data.signals.regimes, data.signals.episodes)
+    before, after = (
+        design.triggered(strategy, s, RSI_DAYS).loc[:cut] for s in (data.signals, changed)
+    )
+    pd.testing.assert_frame_equal(before, after)
+    assert before.index[-1] == cut
+
+
+def test_triggers_agree_with_a_direct_calculation(data: market.Market) -> None:
+    prices, day = data.signals.prices, pd.Timestamp("2012-05-31")
+    window = prices.loc[:day]
+    above = design.triggered(_build(trigger="above_average", setting=50), data.signals, RSI_DAYS)
+    for ticker in THREE:
+        assert above.loc[day, ticker] == float(
+            window[ticker].iloc[-1] > window[ticker].iloc[-50:].mean()
+        )
+    shared = _build(trigger="above_average", setting=50, watch="benchmark")
+    one = design.triggered(shared, data.signals, RSI_DAYS).loc[day]
+    assert (one == float(window["XIC.TO"].iloc[-1] > window["XIC.TO"].iloc[-50:].mean())).all()
+    rank = design.triggered(_build(trigger="momentum_rank", setting=1), data.signals, RSI_DAYS)
+    past = prices.loc["2012-04-30", list(THREE)] / prices.loc["2011-05-31", list(THREE)]
+    assert rank.loc[day].idxmax() == past.idxmax()
+    assert (rank.sum(axis=1) == 1).all()
+
+
+@pytest.mark.parametrize("hold", [1, 3])
+def test_an_event_is_held_for_exactly_the_months_asked_for(data: market.Market, hold: int) -> None:
+    strategy = _build("long long long", trigger="event", setting="boc_cut", otherwise="cash")
+    wanted = _targets(strategy, data, hold)
+    ends = wanted.loc[wanted.index.isin(complete_month_ends(pd.DatetimeIndex(wanted.index)))]
+    invested = [f"{d:%Y-%m}" for d in ends.index[ends[CASH] < 0.5]]
+    after = {1: "03", 3: "03 04 05"}, {1: "07", 3: "07 08 09"}
+    expected = [f"2008-{m}" for m in after[0][hold].split()]
+    expected += [f"2013-{m}" for m in after[1][hold].split()]
+    # Each of these month-ends decides the month that follows it.
+    assert invested == expected
+    assert wanted.loc["2008-03-28", CASH] == 1  # known on 12 March, but traded after month-end
+
+
+@pytest.mark.parametrize("otherwise", ["cash", "benchmark", "sectors"])
+@pytest.mark.parametrize("trigger", [("regime", REGIMES[0]), ("above_average", 50)])
+def test_targets_always_balance_and_follow_the_response(
+    data: market.Market, otherwise: str, trigger: tuple[str, str | int]
+) -> None:
+    strategy = _build(trigger=trigger[0], setting=trigger[1], otherwise=otherwise)
+    wanted = _targets(strategy, data)
+    check_weights(wanted, 1.0)
+    on = design.triggered(strategy, data.signals, RSI_DAYS).reindex(wanted.index, method="ffill")
+    off = 1 / 3 if otherwise == "sectors" else 0
+    for ticker, held in ((BANKS, 1 / 3), (OIL, -1 / 3), (MINES, 0.0)):
+        assert list(wanted[ticker]) == pytest.approx([held if x else off for x in on[ticker]])
+    idle = [float(x) / 3 if otherwise == "benchmark" else 0.0 for x in 3 - on.sum(axis=1)]
+    assert list(wanted["XIC.TO"]) == pytest.approx(idle)
+
+
+def test_impossible_strategies_are_refused() -> None:
+    rest = {"trigger": "regime", "setting": REGIMES[0], "otherwise": "cash", "hold_months": 1}
+    rest["transaction_cost_bps"] = 10.0
+    with pytest.raises(ValueError, match="refused, not scaled down"):
+        Strategy.from_weights({BANKS: 0.7, OIL: -0.4}, 1.0, **rest)
+    with pytest.raises(ValueError, match="at least one weight"):
+        Strategy.from_weights({BANKS: 0.0}, 1.0, **rest)
+    with pytest.raises(ValueError, match="at least one sector"):
+        Strategy.from_stances({}, **rest)
+    with pytest.raises(ValueError, match="more sectors than top ranks"):
+        _build(trigger="momentum_rank", setting=3)
+    with pytest.raises(ValueError, match="not a setting"):
+        _build(trigger="regime", setting=50)
+    kept = Strategy.from_weights({BANKS: 0.5, OIL: -0.25}, 1.0, **rest)
+    assert kept.shorts
+    assert kept.slots[BANKS] == pytest.approx(2 / 3)
+    assert Strategy.model_validate_json(kept.model_dump_json()) == kept
+
+
+def test_a_strategy_that_always_holds_every_sector_is_the_equal_weight_portfolio(
+    data: market.Market,
+) -> None:
+    result = _run(_build("long long long", otherwise="sectors"), data)
+    for sample in ("First 60 months", "Later months", "Whole period"):
+        for kind in ("gross", "net"):
+            mine = result.metrics[
+                (result.metrics["sample"] == sample) & (result.metrics["costs"] == kind)
+            ].set_index("portfolio")
+            for key in ("cagr", "sharpe", "max_drawdown", "turnover", "cost_bps"):
+                figures = mine[key]
+                assert figures["Strategy"] == pytest.approx(figures["Equal-weight sectors"])
+    # Every holding period is then the same portfolio, so there is no choice to overfit.
+    assert np.isnan(result.test["pbo"])
+    assert lab.session_verdict(result.test, CONFIG.validation) == "fails"
+
+
+def _run(strategy: Strategy, data: market.Market, panel: str = "primary") -> lab.Result:
+    return lab.evaluate(strategy, panel, CONFIG, data.signals, data.policy_rate, 500)
+
+
+def test_every_configuration_is_reported_as_a_trial(data: market.Market) -> None:
+    result = _run(_build(hold_months=3), data)
+    seen = [(t.parameters["hold_months"], t.parameters["timing"]) for t in result.trials]
+    assert sorted(seen) == sorted(product([1, 2, 3, 6, 12], ["next_close", "same_close"]))
+    assert len({t.config_hash for t in result.trials}) == 10
+    # Only the holding period differs, so nothing new was evaluated.
+    again = _run(_build(hold_months=6), data)
+    assert {t.config_hash for t in again.trials} == {t.config_hash for t in result.trials}
+    dearer = _run(_build(hold_months=3, transaction_cost_bps=50.0), data)
+    assert not {t.config_hash for t in dearer.trials} & {t.config_hash for t in result.trials}
+    assert dearer.test["out_of_sample_net"] < result.test["out_of_sample_net"]
+
+
+def test_samples_split_after_sixty_months_and_add_up(data: market.Market) -> None:
+    result = _run(_build(), data)
+    split = pd.Timestamp(str(result.test["split"]))
+    assert (split.year, split.month) == (2010, 12)
+    net = result.returns["cash"]
+    trial = next(
+        t
+        for t in result.trials
+        if t.parameters["timing"] == "next_close" and t.parameters["hold_months"] == 1
+    )
+    assert trial.in_sample_sharpe == pytest.approx(metrics.sharpe(net.loc[:split]))
+    assert result.test["out_of_sample_net"] == pytest.approx(
+        metrics.sharpe(net.loc[net.index > split])
+    )
+    assert result.paths["strategy"].iloc[0] == 1
+    assert result.paths["gross_exposure"].max() < 1.1
+
+
+def test_a_rarely_invested_strategy_is_not_flattered_by_empty_resamples() -> None:
+    rng = np.random.default_rng(1)
+    market = rng.normal(0.0003, 0.01, 2500)
+    ours = np.zeros(2500)
+    ours[1200:1220] = 0.004 + rng.normal(0, 0.002, 20)  # one lucky month, otherwise cash
+    found = bootstrap.compare_sharpes(ours, market, np.zeros(2500), 10, 252, 1000, 42)
+    # Worked out again one resample at a time, scoring zero when only cash was drawn.
+    rng = np.random.default_rng(42)
+    batches = [bootstrap.resample_counts(2500, found.block_length, 500, rng) for _ in "ab"]
+    gaps, empty = [], 0
+    for counts in np.concatenate(batches).astype(int):
+        mine, other = np.repeat(ours, counts), np.repeat(market, counts)
+        empty += not mine.any()
+        ratios = [x.mean() / x.std(ddof=1) if x.any() else 0.0 for x in (mine, other)]
+        gaps.append((ratios[0] - ratios[1]) * np.sqrt(252))
+    assert empty > 100
+    reached = sum(g - found.observed >= found.observed for g in gaps)
+    assert found.p_value == pytest.approx((1 + reached) / 1001)
+    assert found.difference.low == pytest.approx(np.quantile(gaps, 0.025), abs=0.02)
+
+
+def test_constant_exposure_is_drawn_as_a_flat_line() -> None:
+    days = pd.bdate_range("2020-01-01", periods=50)
+    noise = 1 + 1e-15 * np.arange(50)
+    flat = pd.DataFrame({"gross_exposure": noise, "net_exposure": noise}, index=days)
+    low, high = charts.exposure(flat).layout.yaxis.range
+    assert low < 0
+    assert high > 100
+    paths = pd.DataFrame({"strategy": [1.0, 5.0], "benchmark": [1.0, 0.7]}, index=days[:2])
+    assert charts.equity(paths, "2020-01-02").layout.yaxis.ticktext == ("0.5", "1", "2", "4", "8")
+
+
+def test_shorts_pay_to_borrow(data: market.Market) -> None:
+    table = _run(_build("short short short", transaction_cost_bps=0.0), data).metrics
+    mine = table[(table["portfolio"] == "Strategy") & (table["sample"] == "Whole period")]
+    cagr = mine.set_index("costs")["cagr"]
+    assert cagr["net"] < cagr["gross"]
+
+
+@pytest.mark.parametrize("p", [0.0001, 0.04, 0.3, float("nan")])
+@pytest.mark.parametrize("pbo", [0.0, 0.2, 0.9, float("nan")])
+@pytest.mark.parametrize("dsr", [0.0, 0.9999, None])
+def test_a_session_strategy_can_never_pass(p: float, pbo: float, dsr: float | None) -> None:
+    keys = ["in_sample_sharpe", "out_of_sample_gross", "out_of_sample_net"]
+    keys += ["benchmark_in_sample", "benchmark_out_of_sample"]
+    test = pd.Series({**dict.fromkeys(keys, 9.0), "p_value": p, "pbo": pbo})
+    shown = None if dsr is None else deflated_sharpe.Deflated(dsr, 9.0, 0.1, 140, 5000, 0, 3)
+    marks = CONFIG.validation
+    answer = lab.session_verdict(test, marks)
+    assert answer in ("fails", "not validated")
+    assert (answer == "not validated") == (p < marks.max_p_value and pbo < marks.max_pbo)
+    text = lab_view.verdict_box(test, 10, shown, marks)
+    assert f"**Verdict: {answer}.**" in text
+    assert "pass" not in text.lower()
+
+
+def test_testing_more_can_only_raise_the_bar() -> None:
+    def script() -> None:
+        import streamlit as st
+
+        from canmacro.app.components import session
+        from canmacro.validation import deflated_sharpe, registry
+
+        borrowed = registry.everything()
+        floor = float(borrowed.sharpes("primary", "benchmark").std(ddof=1))
+        # A poor strategy widens the spread, then many average ones would narrow it again.
+        values = [-3.0] + [float(borrowed.sharpes("primary", "benchmark").mean())] * 40
+        for i, value in enumerate(values):
+            parameters: dict[str, object] = {"panel": "primary", "n": i}
+            session.note_trial(registry.Trial("lab", parameters, 0, 0, 0, "x", value))
+            spread = session.spread("primary", "benchmark")
+            level = deflated_sharpe.expected_maximum(spread**2, borrowed.count + session.count())
+            st.text(f"{level:.9f}")
+        st.text(f"{deflated_sharpe.expected_maximum(floor**2, borrowed.count):.9f}")
+
+    app = AppTest.from_function(script, default_timeout=60).run()
+    assert not app.exception
+    *levels, start = (float(t.value) for t in app.text)
+    assert start < levels[0]
+    assert all(a < b for a, b in pairwise(levels))
+
+
+def _open(monkeypatch: pytest.MonkeyPatch, data: market.Market) -> AppTest:
+    monkeypatch.setattr(market, "load", lambda: data)
+    market.job.clear()
+    market.job().result(timeout=10)
+    return AppTest.from_file(str(PAGE), default_timeout=120).run()
+
+
+def test_page_builds_tests_and_counts_a_strategy(
+    monkeypatch: pytest.MonkeyPatch, data: market.Market
+) -> None:
+    before, canonical = registry.PATH.read_bytes(), len(registry.read())
+    app = _open(monkeypatch, data)
+    assert not app.exception
+    assert app.metric[1].value == "0"
+    app.selectbox(key="trigger").set_value("above_average").run()
+    app.button(key="test").click().run()
+    assert not app.exception
+    assert app.metric[1].value == "20"
+    boxes = [e.value for e in [*app.error, *app.warning] if "Verdict:" in e.value]
+    mine = [b for b in boxes if "diagnostic only" in b]
+    assert len(mine) == 2
+    assert all("Verdict: fails" in b or "Verdict: not validated" in b for b in mine)
+    assert any("borrowed from a different strategy family" in m.value for m in app.markdown)
+    assert any("Read the two comparisons with XIC together" in m.value for m in app.markdown)
+    assert any("looked better than it was" in i.value for i in app.info)
+    rests = next(t.value for t in app.table if "Borrowed N" in t.value)
+    assert set(rests["Borrowed N"]) == {str(canonical)}
+    assert rests["Session N"].tolist() == ["0", "20", "0", "20"]
+    assert rests["Total N"].tolist() == [str(canonical), str(canonical + 20)] * 2
+    # Moving a widget without pressing the button evaluates nothing.
+    app.selectbox(key="hold").set_value(3).run()
+    assert app.metric[1].value == "20"
+    # The same strategy with another holding period was already counted.
+    app.button(key="test").click().run()
+    assert app.metric[1].value == "20"
+    assert len(app.session_state[session.TRIED]) == 2
+    assert registry.PATH.read_bytes() == before
+
+
+def test_page_shows_shorts_utilities_and_refusals(
+    monkeypatch: pytest.MonkeyPatch, data: market.Market
+) -> None:
+    app = _open(monkeypatch, data)
+    app.multiselect(key="sectors").set_value([BANKS, POWER]).run()
+    app.radio(key="mode").set_value("Weights").run()
+    app.number_input(key=f"weight {BANKS}").set_value(90).run()
+    app.number_input(key=f"weight {POWER}").set_value(-60).run()
+    app.button(key="test").click().run()
+    assert any("150% of the portfolio" in e.value for e in app.error)
+    assert app.metric[1].value == "0"
+    assert "Not investment advice" in app.caption[-1].value  # the page is not cut short
+    app.number_input(key=f"weight {POWER}").set_value(-10).run()
+    app.button(key="test").click().run()
+    assert not app.exception
+    assert app.metric[1].value == "10"  # one panel only
+    assert any("no prices for utilities" in i.value for i in app.info)
+    assert any("a year to borrow" in m.value for m in app.markdown)
+
+
+@pytest.mark.parametrize("kind", ["event", "momentum_rank", "rsi_below"])
+def test_every_kind_of_trigger_can_be_tested(
+    monkeypatch: pytest.MonkeyPatch, data: market.Market, kind: str
+) -> None:
+    app = _open(monkeypatch, data)
+    app.selectbox(key="trigger").set_value(kind).run()
+    if kind == "event":
+        app.selectbox(key="event").set_value("boc_cut").run()
+    app.button(key="test").click().run()
+    assert not app.exception
+    assert any("diagnostic only" in e.value for e in [*app.error, *app.warning])
+
+
+def test_page_survives_a_failed_price_load(monkeypatch: pytest.MonkeyPatch) -> None:
+    market.job().exception(timeout=10)
+    app = AppTest.from_file(str(PAGE), default_timeout=120).run()
+    assert not app.exception
+    assert any("Prices could not be loaded" in e.value for e in app.error)
+    assert any("Test case: XIC" in h.value for h in app.header)
+
+
+def test_a_missing_regime_month_is_an_error(data: market.Market) -> None:
+    signals = data.signals
+    short = Signals(signals.prices, signals.regimes.iloc[:-3], signals.episodes)
+    with pytest.raises(DataError, match="No regime is saved"):
+        design.triggered(_build(), short, RSI_DAYS)
+
+
+def test_saved_study_supplies_the_signals(data: market.Market) -> None:
+    built = market.build(study.load(), data.signals.prices, data.policy_rate)
+    assert set(built.signals.regimes) <= set(REGIMES)
+    assert built.as_of == "2020-11-30"
+    assert built.signals.episodes["date"].dtype.kind == "M"
+
+
+def test_script_registers_every_attempt_before_judging_any(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, data: market.Market
+) -> None:
+    ledger, report = tmp_path / "trials.parquet", tmp_path / "lab.md"
+    ledger.write_bytes(registry.PATH.read_bytes())
+    committed = registry.read()
+    monkeypatch.setattr(registry, "PATH", ledger)
+    monkeypatch.setattr(register_strategies, "REPORT", report)
+    monkeypatch.setattr(market, "load", lambda: data)
+    quick = CONFIG.model_copy(
+        update={"validation": CONFIG.validation.model_copy(update={"resamples": 1000})}
+    )
+    monkeypatch.setattr(register_strategies, "load_config", lambda: quick)
+    tried = [_build(), _build("short short long", otherwise="cash")]
+    source = tmp_path / "strategies.json"
+    source.write_text(json.dumps([s.model_dump() for s in tried]), encoding="utf-8")
+    assert register_strategies.main([str(source)]) == 0
+    family = registry.family(CONFIG.validation.lab.family, ledger)
+    assert family.count == 40
+    registry.check_extends(committed, registry.read(ledger))
+    text = report.read_text(encoding="utf-8")
+    assert text.count("## Registered") == 2
+    # Both strategies are judged by the full count, not only by their own trials.
+    assert text.count("| 40 |") == 4
+    assert "Not investment advice" in text
+    # Running the same file again adds no trials and no second copy.
+    assert register_strategies.main([str(source)]) == 0
+    assert registry.family(CONFIG.validation.lab.family, ledger).count == 40
+    assert report.read_text(encoding="utf-8").count("## Registered") == 2
+    source.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="holds no strategies"):
+        register_strategies.read(source)

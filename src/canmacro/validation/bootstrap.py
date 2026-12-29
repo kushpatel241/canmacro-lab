@@ -108,6 +108,28 @@ def interval(draws: Floats, independent: int) -> Interval | None:
     return Interval(float(low), float(high), float(usable.std(ddof=1)))
 
 
+def lead_over_average(
+    chosen: Floats, others: Floats, periods: int, resamples: int, seed: int
+) -> Interval:
+    """Interval for one Sharpe ratio minus the average Sharpe ratio of the columns of `others`.
+
+    Everything is in daily returns above the risk-free rate, and whole days are resampled.
+    """
+    n, middle = len(chosen), others.mean(axis=1)
+    block = max(optimal_block_length(x) for x in (chosen, middle, chosen - middle))
+    values = np.column_stack([chosen, others])
+    rng, size, drawn = np.random.default_rng(seed), 500, []
+    for start in range(0, resamples, size):
+        counts = resample_counts(n, block, min(size, resamples - start), rng)
+        mean = counts @ values / n
+        sharpes = mean / np.sqrt((counts @ values**2 - n * mean**2) / (n - 1))
+        drawn.append((sharpes[:, 0] - sharpes[:, 1:].mean(axis=1)) * np.sqrt(periods))
+    found = interval(np.concatenate(drawn), n)
+    if found is None:
+        raise ValueError("too few days for an interval")
+    return found
+
+
 @dataclass(frozen=True)
 class Comparison:
     """A strategy against its benchmark over the same days. Sharpe ratios are annualized."""
@@ -148,8 +170,12 @@ def compare_sharpes(
         pair = []
         for k in (0, 2):
             mean = sums[:, k] / n
-            spread = np.sqrt((sums[:, k + 1] - n * mean**2) / (n - 1))
-            pair.append(mean / spread * np.sqrt(periods))
+            variance = (sums[:, k + 1] - n * mean**2) / (n - 1)
+            # A resample may hold only days in cash. It scores zero, as in the PBO test. Left
+            # undefined, it would drop out of the interval and could never raise the p-value.
+            flat = variance <= 1e-18
+            ratio = mean / np.sqrt(np.where(flat, 1.0, variance)) * np.sqrt(periods)
+            pair.append(np.where(flat, 0.0, ratio))
         return pair[0], pair[1]
 
     rng, size, drawn = np.random.default_rng(seed), 500, []  # in batches, to limit memory
